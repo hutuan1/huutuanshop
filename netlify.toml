@@ -1,0 +1,17 @@
+# Cấu hình Netlify Edge Functions để mỗi link ?acc=MS01
+# tự động hiện đúng ảnh bìa + giá + tiêu đề riêng trên Zalo & Facebook
+
+[build]
+  publish = "."
+
+[[edge_functions]]
+  path = "/"
+  function = "og-preview"
+
+[[edge_functions]]
+  path = "/index.html"
+  function = "og-preview"
+
+[[edge_functions]]
+  path = "/og-img"
+  function = "og-img"
