@@ -1569,6 +1569,7 @@
       HERO_HEADING_2: "SOI FULL ẢNH — CHỐT NHANH ZALO",
       ZALO_PHONE: "0382092634",
       ZALO_GROUP_URL: "",
+      ZALO_BOXES: [],
       TELEGRAM_URL: "",
       FACEBOOK_URL: "",
       TIKTOK_URL: "",
@@ -1992,9 +1993,14 @@
         <a href="#kho-acc" class="btn btn-fire">🔥 Khám phá kho acc</a>
         <a id="hero-zalo-btn" href="${zaloUrl}" target="_blank" rel="noopener" class="btn btn-zalo">💬 Nhắn Zalo: ${pretty}</a>
       `;
-      if (CFG.ZALO_GROUP_URL) {
-        ctaHtml += `<a href="${esc(CFG.ZALO_GROUP_URL)}" target="_blank" rel="noopener" class="btn btn-glass">👥 Box Zalo</a>`;
-      }
+      const zaloBoxes = Array.isArray(CFG.ZALO_BOXES) && CFG.ZALO_BOXES.some(b => b && b.url)
+        ? CFG.ZALO_BOXES.filter(b => b && b.url)
+        : (CFG.ZALO_GROUP_URL ? [{ name: "Box Zalo", url: CFG.ZALO_GROUP_URL }] : []);
+
+      zaloBoxes.forEach((b, i) => {
+        const label = (b.name || "").trim() || `Box Zalo ${i + 1}`;
+        ctaHtml += `<a href="${esc(b.url)}" target="_blank" rel="noopener" class="btn btn-glass">👥 ${esc(label)}</a>`;
+      });
       if (CFG.TELEGRAM_URL) {
         ctaHtml += `<a href="${esc(CFG.TELEGRAM_URL)}" target="_blank" rel="noopener" class="btn btn-glass">✈️ Box Telegram</a>`;
       }

@@ -19,10 +19,16 @@ window.SHOP_CONFIG = {
 
   // 2. Liên hệ & Link Box cộng đồng (để trống "" nút sẽ tự ẩn)
   ZALO_PHONE: "0382092634",
-  ZALO_GROUP_URL: "",     // Link Box / Nhóm Zalo (VD: "https://zalo.me/g/xxxxxx")
+  ZALO_GROUP_URL: "",     // Giữ tương thích cũ (tự lấy từ Box Zalo đầu tiên)
+  // Danh sách nhiều Box Acc Zalo (thêm/sửa/xóa thoải mái ngay trong admin.html)
+  ZALO_BOXES: [
+    { name: "Box Acc Zalo 1", url: "https://zalo.me/g/k9exaznfmcuxbdfjt9vv" },
+    { name: "Box Acc Zalo 2", url: "https://zalo.me/g/ubghvr130" },
+    { name: "Box Acc VIP", url: "" }
+  ],
   TELEGRAM_URL: "",       // Link Kênh / Box Telegram
   FACEBOOK_URL: "",       // Link Facebook / Fanpage
-  TIKTOK_URL: "",         // Link kênh TikTok
+  TIKTOK_URL: "https://www.tiktok.com/@zai.dep.hoi.mat", // Link kênh TikTok
 
   // 3. Thanh thông báo khuyến mãi đầu trang
   ANNOUNCEMENT_ENABLED: true,

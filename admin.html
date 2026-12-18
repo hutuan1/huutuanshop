@@ -533,6 +533,29 @@
       border: 1px solid var(--border);
     }
 
+    /* Zalo Boxes List */
+    .zalo-boxes-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .zalo-box-row {
+      display: grid;
+      grid-template-columns: 185px 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 680px) {
+      .zalo-box-row {
+        grid-template-columns: 1fr auto auto;
+      }
+      .zalo-box-row input:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -906,22 +929,23 @@
           <textarea id="s-subtitle" class="textarea" rows="2"></textarea>
         </div>
 
-        <div class="section-divider">2. Số điện thoại Zalo &amp; Các Link Box cộng đồng</div>
+        <div class="section-divider">3. Số điện thoại Zalo &amp; Các Link Box cộng đồng</div>
 
-        <div>
+        <div class="span-2">
           <label class="field-label">Số điện thoại Zalo chốt đơn *</label>
           <input id="s-zalo" class="input" required placeholder="0382092634" />
         </div>
-        <div>
-          <label class="field-label">Link Box / Nhóm Zalo (để trống sẽ tự ẩn nút)</label>
-          <div style="display:flex;gap:6px">
-            <input id="s-zalo-group" class="input" placeholder="https://zalo.me/g/..." />
-            <button type="button" class="btn btn-outline" onclick="testUrlInput('s-zalo-group')">↗</button>
+
+        <div class="span-2">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <label class="field-label" style="margin-bottom:0">👥 Danh sách Link Box Acc Zalo (đặt tên từng Box — thêm bao nhiêu Box tùy thích, ô trống sẽ tự ẩn)</label>
+            <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:12px" onclick="addZaloBoxRow()">+ Thêm Box Zalo</button>
           </div>
+          <div id="zalo-boxes-list" class="zalo-boxes-wrap"></div>
         </div>
 
         <div>
-          <label class="field-label">Link Box / Kênh Telegram (tùy chọn)</label>
+          <label class="field-label">Link Kênh / Box Telegram (tùy chọn)</label>
           <div style="display:flex;gap:6px">
             <input id="s-telegram" class="input" placeholder="https://t.me/..." />
             <button type="button" class="btn btn-outline" onclick="testUrlInput('s-telegram')">↗</button>
@@ -1042,6 +1066,7 @@
       HERO_HEADING_2: "SOI FULL ẢNH — CHỐT NHANH ZALO",
       ZALO_PHONE: "0382092634",
       ZALO_GROUP_URL: "",
+      ZALO_BOXES: [],
       TELEGRAM_URL: "",
       FACEBOOK_URL: "",
       TIKTOK_URL: "",
@@ -1289,6 +1314,7 @@
         HERO_HEADING_2: settings.HERO_HEADING_2,
         ZALO_PHONE: settings.ZALO_PHONE,
         ZALO_GROUP_URL: settings.ZALO_GROUP_URL,
+        ZALO_BOXES: settings.ZALO_BOXES || [],
         TELEGRAM_URL: settings.TELEGRAM_URL,
         FACEBOOK_URL: settings.FACEBOOK_URL,
         TIKTOK_URL: settings.TIKTOK_URL,
@@ -1729,8 +1755,62 @@
       `;
     }
 
+    let editingZaloBoxes = [];
+
+    function getNormalizedZaloBoxes() {
+      if (Array.isArray(settings.ZALO_BOXES) && settings.ZALO_BOXES.length) {
+        return settings.ZALO_BOXES.map((b, i) => ({
+          name: (b && b.name) ? String(b.name) : `Box Acc Zalo ${i + 1}`,
+          url: (b && b.url) ? String(b.url) : ""
+        }));
+      }
+      const list = [];
+      if (settings.ZALO_GROUP_URL) {
+        list.push({ name: "Box Acc Zalo 1", url: settings.ZALO_GROUP_URL });
+      }
+      while (list.length < 3) {
+        list.push({ name: `Box Acc Zalo ${list.length + 1}`, url: "" });
+      }
+      return list;
+    }
+
+    function renderZaloBoxesEditor() {
+      const box = document.getElementById("zalo-boxes-list");
+      if (!editingZaloBoxes.length) {
+        editingZaloBoxes = [{ name: "Box Acc Zalo 1", url: "" }];
+      }
+      box.innerHTML = editingZaloBoxes.map((b, i) => `
+        <div class="zalo-box-row">
+          <input class="input" value="${esc(b.name)}" placeholder="VD: Box Acc ${i + 1}" oninput="updateZaloBoxField(${i}, 'name', this.value)" />
+          <input class="input" value="${esc(b.url)}" placeholder="https://zalo.me/g/..." oninput="updateZaloBoxField(${i}, 'url', this.value)" />
+          <button type="button" class="btn btn-outline" onclick="openZaloBoxUrl(${i})" title="Mở thử link">↗</button>
+          <button type="button" class="btn btn-danger" onclick="removeZaloBoxRow(${i})" title="Xóa Box">🗑️</button>
+        </div>
+      `).join("");
+    }
+
+    function updateZaloBoxField(idx, field, val) {
+      if (editingZaloBoxes[idx]) editingZaloBoxes[idx][field] = val;
+    }
+
+    function addZaloBoxRow() {
+      editingZaloBoxes.push({ name: `Box Acc Zalo ${editingZaloBoxes.length + 1}`, url: "" });
+      renderZaloBoxesEditor();
+    }
+
+    function removeZaloBoxRow(idx) {
+      editingZaloBoxes.splice(idx, 1);
+      renderZaloBoxesEditor();
+    }
+
+    function openZaloBoxUrl(idx) {
+      const u = (editingZaloBoxes[idx]?.url || "").trim();
+      if (!u) return showToast("Ô link Box này đang trống!");
+      window.open(u, "_blank", "noopener");
+    }
+
     function populateSettingsForm() {
-      selectedLogoStyle = settings.LOGO_STYLE || "fire-shield";
+      selectedLogoStyle = settings.LOGO_STYLE || "lucky-cat";
       document.getElementById("s-logo-img").value = settings.LOGO_IMAGE_URL || "";
       document.getElementById("s-name").value = settings.SHOP_NAME || "";
       document.getElementById("s-online").value = settings.ONLINE_TEXT || "";
@@ -1740,7 +1820,8 @@
       document.getElementById("s-subtitle").value = settings.SHOP_SUBTITLE || "";
 
       document.getElementById("s-zalo").value = settings.ZALO_PHONE || "";
-      document.getElementById("s-zalo-group").value = settings.ZALO_GROUP_URL || "";
+      editingZaloBoxes = getNormalizedZaloBoxes();
+      renderZaloBoxesEditor();
       document.getElementById("s-telegram").value = settings.TELEGRAM_URL || "";
       document.getElementById("s-facebook").value = settings.FACEBOOK_URL || "";
       document.getElementById("s-tiktok").value = settings.TIKTOK_URL || "";
@@ -1770,7 +1851,14 @@
       settings.SHOP_SUBTITLE = document.getElementById("s-subtitle").value.trim();
 
       settings.ZALO_PHONE = document.getElementById("s-zalo").value.trim();
-      settings.ZALO_GROUP_URL = document.getElementById("s-zalo-group").value.trim();
+      const cleanedBoxes = editingZaloBoxes
+        .map((b, i) => ({
+          name: (b.name || "").trim() || `Box Acc Zalo ${i + 1}`,
+          url: (b.url || "").trim()
+        }))
+        .filter(b => b.url !== "");
+      settings.ZALO_BOXES = cleanedBoxes;
+      settings.ZALO_GROUP_URL = cleanedBoxes.length ? cleanedBoxes[0].url : "";
       settings.TELEGRAM_URL = document.getElementById("s-telegram").value.trim();
       settings.FACEBOOK_URL = document.getElementById("s-facebook").value.trim();
       settings.TIKTOK_URL = document.getElementById("s-tiktok").value.trim();
@@ -1822,6 +1910,7 @@
         HERO_HEADING_2: settings.HERO_HEADING_2,
         ZALO_PHONE: settings.ZALO_PHONE,
         ZALO_GROUP_URL: settings.ZALO_GROUP_URL,
+        ZALO_BOXES: settings.ZALO_BOXES || [],
         TELEGRAM_URL: settings.TELEGRAM_URL,
         FACEBOOK_URL: settings.FACEBOOK_URL,
         TIKTOK_URL: settings.TIKTOK_URL,
@@ -1854,9 +1943,14 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
 
 👉 Do Facebook hay nén ảnh và giới hạn bài đăng nhiều hình nên mình gom toàn bộ ảnh chi tiết vào 1 danh sách riêng theo từng mức, anh em vào xem ở mục Giới Thiệu (Bio) hoặc bình luận đầu cho tiện nhé!`;
 
+      const boxesList = (settings.ZALO_BOXES || []).filter(b => b && b.url);
+      const boxesLines = boxesList.length
+        ? "\n" + boxesList.map(b => `👥 ${b.name}: ${b.url}`).join("\n")
+        : (settings.ZALO_GROUP_URL ? "\n👥 Box Zalo cập nhật lô mới mỗi ngày: " + settings.ZALO_GROUP_URL : "");
+
       document.getElementById("fb-comment-box").value =
 `📌 Danh sách đầy đủ kèm full 80 ảnh chi tiết từng mã mình để gọn trong phần Giới Thiệu (Bio) trang cá nhân nhé anh em!
-💬 Cần soi kỹ thêm hoặc trao đổi trực tiếp cứ nhắn Zalo chính chủ: ${settings.ZALO_PHONE} (${settings.SHOP_NAME}).${settings.ZALO_GROUP_URL ? "\n👥 Box Zalo cập nhật lô mới mỗi ngày: " + settings.ZALO_GROUP_URL : ""}`;
+💬 Cần soi kỹ thêm hoặc trao đổi trực tiếp cứ nhắn Zalo chính chủ: ${settings.ZALO_PHONE} (${settings.SHOP_NAME}).${boxesLines}`;
     }
 
     function copyText(id, msg) {
