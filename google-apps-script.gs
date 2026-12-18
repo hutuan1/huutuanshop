@@ -5,7 +5,7 @@
 // 1. Mở file Google Sheets kho acc của bạn
 // 2. Chọn menu: Tiện ích mở rộng (Extensions) -> Apps Script
 // 3. Xóa hết code cũ, dán toàn bộ đoạn code này vào
-// 4. Đổi mật khẩu ở dòng ADMIN_PASSWORD bên dưới thành mật khẩu của bạn
+// 4. Trong Cài đặt dự án, tạo thuộc tính ADMIN_PASSWORD. Không lưu mật khẩu trong mã.
 // 5. Bấm "Triển khai" (Deploy) -> "Tùy chọn triển khai mới" (New deployment)
 //    - Loại: Ứng dụng web (Web app)
 //    - Thực thi với tư cách: Tôi (Me)
@@ -13,7 +13,6 @@
 // 6. Copy link Web App (đuôi /exec) dán vào ADMIN_API_URL trong config.js
 // ====================================================================
 
-const ADMIN_PASSWORD = "CHANGE_ME_123456"; // <-- ĐỔI MẬT KHẨU RIÊNG CỦA BẠN TẠI ĐÂY
 const ACCOUNTS_SHEET_NAME = "";            // Để trống = tự lấy Trang tính đầu tiên
 const SETTINGS_SHEET_NAME = "CaiDat";      // Tự tạo trang tính lưu Tên shop, Zalo, Link Box, Banner
 
@@ -102,7 +101,8 @@ function doGet(e) {
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
-    if (!body.password || body.password !== ADMIN_PASSWORD) {
+    const adminPassword = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+    if (!adminPassword || typeof body?.password !== 'string' || body.password !== adminPassword) {
       return jsonResponse({ ok: false, error: "Sai mật khẩu quản trị!" });
     }
 
