@@ -23,7 +23,7 @@ Bộ file trong thư mục này đã cài sẵn cho **Nguyễn Hữu Tuấn Shop
 ## Bước 2: Bật lưu 1 chạm cho Trang Quản Trị `admin.html`
 1. Ngay trong file Google Sheets ở Bước 1, chọn menu **Tiện ích mở rộng (Extensions) → Apps Script**.
 2. Xóa hết code mặc định, mở file `google-apps-script.gs` copy toàn bộ nội dung dán vào.
-3. Sửa dòng `const ADMIN_PASSWORD = "CHANGE_ME_123456";` thành mật khẩu bí mật của riêng bạn → bấm lưu (`Ctrl + S`).
+3. Vào **Cài đặt dự án → Thuộc tính của tập lệnh**. Tạo `ADMIN_PASSWORD` với mật khẩu mới, riêng cho shop, rồi lưu. Không dán mật khẩu vào mã hoặc GitHub.
 4. Bấm **Triển khai (Deploy) → Tùy chọn triển khai mới (New deployment)**:
    - Chọn biểu tượng bánh răng → **Ứng dụng web (Web app)**
    - Thực thi với tư cách: **Tôi (Me)**
