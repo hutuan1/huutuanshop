@@ -1549,11 +1549,11 @@
 
     function copyAccLink(code) {
       const isWeb = window.location.protocol === "http:" || window.location.protocol === "https:";
-      const base = isWeb
-        ? window.location.origin + "/"
-        : window.location.href.replace(/admin\.html.*$/, "index.html");
-      navigator.clipboard?.writeText(`${base}?acc=${encodeURIComponent(code)}`).catch(() => {});
-      showToast(`🔗 Đã copy link acc ${code}!`);
+      const link = isWeb
+        ? `${window.location.origin}/acc/${encodeURIComponent(code)}`
+        : `${window.location.href.replace(/admin\.html.*$/, "index.html")}?acc=${encodeURIComponent(code)}`;
+      navigator.clipboard?.writeText(link).catch(() => {});
+      showToast(`🔗 Đã copy link đẹp: /acc/${code}`);
     }
 
     // ==================== TAB 3: BANNER MANAGER ====================

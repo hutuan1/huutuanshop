@@ -5,6 +5,9 @@
 const SHEET_CSV_URL =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vSIo5eI3wGK8p0TZzE-psZDJ3m60TwU81QDEDHKo5rR9Jk21AzMWIRGFTBV9fyG8zsnB9-ChEWPMfMZ/pub?output=csv";
 
+const ADMIN_API_URL =
+  "https://script.google.com/macros/s/AKfycbzM1gc7-nq0q07LzOmpad3xxWzgljiGtGlFMHHhVg_Oitdi55AQDDAUIEpC_LVnXpGW/exec";
+
 const DEFAULT_SHOP_NAME = "Nguyễn Hữu Tuấn Shop Acc";
 const DEFAULT_ZALO = "0382.092.634";
 
@@ -158,9 +161,44 @@ module.exports = async (req, res) => {
 
     let html = await htmlRes.text();
 
-    if (accCode && csvRes.ok) {
-      const csvText = await csvRes.text();
-      const acc = findAccount(parseCSV(csvText), accCode);
+    if (accCode) {
+      let acc = null;
+      if (csvRes.ok) {
+        const csvText = await csvRes.text();
+        acc = findAccount(parseCSV(csvText), accCode);
+      }
+
+      // Nếu acc vừa mới thêm và Google Sheets CSV chưa kịp cập nhật cache (5 phút),
+      // gọi thẳng Apps Script lấy dữ liệu tức thì!
+      if (!acc && ADMIN_API_URL) {
+        try {
+          const apiRes = await fetch(`${ADMIN_API_URL}?action=list&_t=${Date.now()}`);
+          const apiData = await apiRes.json();
+          if (apiData.ok && Array.isArray(apiData.items)) {
+            const want = accCode.toLowerCase();
+            const hit = apiData.items.find(
+              (it) => String(it.ma_acc || "").trim().toLowerCase() === want
+            );
+            if (hit) {
+              const statusRaw = String(hit.trang_thai || "").toLowerCase();
+              const sold = ["đã bán", "da ban", "hết", "het", "sold", "0"].includes(statusRaw);
+              const rawImg = String(
+                hit.anh_bia_1 || hit.anh_bia_2 || hit.anh_bia_3 || hit.anh_bia_4 || ""
+              ).trim();
+              acc = {
+                code: String(hit.ma_acc || accCode).trim().toUpperCase(),
+                title: String(hit.tieu_de || `Acc Free Fire ${accCode}`).trim(),
+                price: parsePrice(hit.gia),
+                photos: parseInt(hit.so_anh, 10) || 80,
+                rank: String(hit.rank || "").trim(),
+                tags: String(hit.diem_noi_bat || "").trim(),
+                sold,
+                rawImg
+              };
+            }
+          }
+        } catch (e) {}
+      }
 
       if (acc) {
         const priceText = formatVND(acc.price);
@@ -196,6 +234,7 @@ module.exports = async (req, res) => {
           .replace(/<meta\s+name="twitter:[^"]+"[^>]*>/gi, "");
 
         const dynamicMeta = `
+  <base href="/" />
   <meta name="description" content="${escAttr(ogDesc)}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="${escAttr(DEFAULT_SHOP_NAME)}" />

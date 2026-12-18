@@ -1,19 +1,25 @@
 {
-  "cleanUrls": false,
-  "rewrites": [
+  "routes": [
     {
-      "source": "/",
-      "has": [{ "type": "query", "key": "acc" }],
-      "destination": "/api/og-preview"
+      "src": "^/og-img$",
+      "dest": "/api/og-img"
     },
     {
-      "source": "/index.html",
-      "has": [{ "type": "query", "key": "acc" }],
-      "destination": "/api/og-preview"
+      "src": "^/acc/([^/]+)$",
+      "dest": "/api/og-preview?acc=$1"
     },
     {
-      "source": "/og-img",
-      "destination": "/api/og-img"
+      "src": "^/$",
+      "has": [{ "type": "query", "key": "acc" }],
+      "dest": "/api/og-preview"
+    },
+    {
+      "src": "^/index\\.html$",
+      "has": [{ "type": "query", "key": "acc" }],
+      "dest": "/api/og-preview"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }

@@ -2418,14 +2418,20 @@
 
     function copyShareLink() {
       if (!currentAcc) return;
-      const url = new URL(window.location.href);
-      url.searchParams.set("acc", currentAcc.code);
-      navigator.clipboard?.writeText(url.toString()).catch(() => {});
-      showToast(`🔗 Đã copy link riêng của acc ${currentAcc.code}!`);
+      const isWeb = window.location.protocol === "http:" || window.location.protocol === "https:";
+      const shareUrl = isWeb
+        ? `${window.location.origin}/acc/${encodeURIComponent(currentAcc.code)}`
+        : `${window.location.href.split("?")[0]}?acc=${encodeURIComponent(currentAcc.code)}`;
+      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+      showToast(`🔗 Đã copy link đẹp: /acc/${currentAcc.code}`);
     }
 
     function checkDeepLink() {
-      const code = new URLSearchParams(window.location.search).get("acc");
+      let code = new URLSearchParams(window.location.search).get("acc");
+      if (!code) {
+        const m = window.location.pathname.match(/^\/acc\/([^/]+)/i);
+        if (m) code = decodeURIComponent(m[1]);
+      }
       if (code) {
         const hit = allAccounts.find(a => a.code.toLowerCase() === code.toLowerCase());
         if (hit) openModal(hit.code);
