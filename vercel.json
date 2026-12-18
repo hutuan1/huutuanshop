@@ -1,0 +1,19 @@
+{
+  "cleanUrls": false,
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "acc" }],
+      "destination": "/api/og-preview"
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "acc" }],
+      "destination": "/api/og-preview"
+    },
+    {
+      "source": "/og-img",
+      "destination": "/api/og-img"
+    }
+  ]
+}
