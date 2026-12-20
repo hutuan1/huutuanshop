@@ -138,6 +138,8 @@ function findAccount(rows, targetCode) {
         photos: parseInt(getVal(r, ["so_anh", "photos"]), 10) || 80,
         rank: getVal(r, ["rank", "bac_rank"]),
         tags: getVal(r, ["diem_noi_bat", "tags", "thong_tin", "skin"]),
+        loaiAcc: getVal(r, ["loai_acc", "server", "phan_loai"]),
+        hoTro: getVal(r, ["ho_tro", "chinh_sach", "gop_coc"]),
         sold,
         rawImg: rawImg.trim()
       };
@@ -192,6 +194,8 @@ module.exports = async (req, res) => {
                 photos: parseInt(hit.so_anh, 10) || 80,
                 rank: String(hit.rank || "").trim(),
                 tags: String(hit.diem_noi_bat || "").trim(),
+                loaiAcc: String(hit.loai_acc || "").trim(),
+                hoTro: String(hit.ho_tro || "").trim(),
                 sold,
                 rawImg
               };
@@ -206,9 +210,11 @@ module.exports = async (req, res) => {
         const ogTitle = `${soldPrefix}[${acc.code}] 💰 ${priceText} — ${acc.title}`;
         const ogDesc = [
           `📌 Mã: #${acc.code}`,
+          acc.loaiAcc ? `🌐 ${acc.loaiAcc}` : "",
           `💰 Giá: ${priceText}`,
           `📷 Full ${acc.photos} ảnh chi tiết`,
           acc.rank ? `🏆 Rank: ${acc.rank}` : "",
+          acc.hoTro ? `💳 ${acc.hoTro}` : "",
           acc.tags ? `🎯 ${acc.tags}` : "",
           `💬 Zalo chốt đơn: ${DEFAULT_ZALO} (${DEFAULT_SHOP_NAME})`
         ]

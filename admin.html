@@ -915,12 +915,13 @@
           </div>
 
           <details style="font-size:12px;color:var(--muted)">
-            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Nhập khóa Gemini để đọc ảnh</summary>
+            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Cài đặt Gemini API Key miễn phí <span id="ai-key-badge" style="color:var(--success)"></span></summary>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Nhập khóa Gemini riêng của bạn" autocomplete="off" />
+              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Dán Gemini API Key miễn phí (AIza...) vào đây..." oninput="saveGeminiKeyLocal(false)" />
+              <button type="button" class="btn btn-primary" onclick="saveGeminiKeyLocal(true)">💾 Lưu Key</button>
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-outline">Lấy Key miễn phí ↗</a>
             </div>
-            <div style="margin-top:5px;font-size:11px">Khóa không được lưu lại sau khi đóng hoặc tải lại trang. Ảnh gửi tới Gemini; không chọn ảnh có thông tin đăng nhập, OTP hay thông tin riêng tư.</div>
+            <div style="margin-top:5px;font-size:11px">💡 Khuyên dùng: Dán vào <strong>Vercel → Cài đặt → Biến môi trường → GEMINI_API_KEY</strong> để dùng vĩnh viễn trên mọi máy không bao giờ mất!</div>
           </details>
         </div>
 
@@ -1335,6 +1336,7 @@
     // ==================== AUTH & BOOT ====================
     function boot() {
       applyTheme(localStorage.getItem("shop_theme_mode") || "auto");
+      loadGeminiKeyLocal();
       document.getElementById("login-shop-name").textContent = settings.SHOP_NAME;
       document.getElementById("dash-shop-name").textContent = "ADMIN — " + settings.SHOP_NAME;
       if (BASE_CFG.GOOGLE_SHEET_EDIT_URL) {
@@ -1510,7 +1512,7 @@
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
-
+      if (name === "form") loadGeminiKeyLocal();
     }
 
     // ==================== TAB 1 & 2: ACCOUNTS ====================
@@ -1674,8 +1676,27 @@
     }
 
     // ==================== AI VISION AUTO-SCAN ====================
-    try { localStorage.removeItem("nht_gemini_api_key"); } catch {}
- 
+    function loadGeminiKeyLocal() {
+      const saved = localStorage.getItem("nht_gemini_api_key") || "";
+      const el = document.getElementById("ai-gemini-key");
+      const badge = document.getElementById("ai-key-badge");
+      if (el && saved) el.value = saved;
+      if (badge) badge.textContent = saved ? "(✅ Đã lưu trên máy này)" : "";
+    }
+
+    function saveGeminiKeyLocal(showNotice = false) {
+      const val = (document.getElementById("ai-gemini-key")?.value || "").trim();
+      if (val) localStorage.setItem("nht_gemini_api_key", val);
+      else localStorage.removeItem("nht_gemini_api_key");
+      const badge = document.getElementById("ai-key-badge");
+      if (badge) badge.textContent = val ? "(✅ Đã lưu trên máy này)" : "";
+      if (showNotice) showToast(val ? "✅ Đã lưu Gemini API Key trên máy này!" : "Đã xóa Key lưu cục bộ.");
+    }
+
+    function getActiveGeminiKey() {
+      return (document.getElementById("ai-gemini-key")?.value || localStorage.getItem("nht_gemini_api_key") || "").trim();
+    }
+
     function applyAiResult(res) {
       if (!res) return;
       if (res.rank) document.getElementById("f-rank").value = res.rank;
@@ -1704,7 +1725,7 @@
       btn.textContent = "⏳ AI đang soi ảnh...";
 
       try {
-        const apiKey = (document.getElementById("ai-gemini-key")?.value || "").trim();
+        const apiKey = getActiveGeminiKey();
         const r = await fetch("/api/ai-scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1755,7 +1776,7 @@
 
       try {
         const imageBase64s = await Promise.all(files.map(fileToCompressedBase64));
-        const apiKey = (document.getElementById("ai-gemini-key")?.value || "").trim();
+        const apiKey = getActiveGeminiKey();
         const r = await fetch("/api/ai-scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1783,7 +1804,7 @@
       document.getElementById("cancel-edit-btn").classList.add("hidden");
       document.getElementById("f-price-preview").textContent = "";
       parseSupportToControls("");
-
+      loadGeminiKeyLocal();
       renderImagePreviews();
       switchTab("form");
     }
@@ -1811,7 +1832,7 @@
       document.getElementById("cancel-edit-btn").classList.remove("hidden");
       updatePricePreview();
       parseSupportToControls(it.ho_tro || "");
-
+      loadGeminiKeyLocal();
       renderImagePreviews();
       switchTab("form");
     }
