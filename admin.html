@@ -915,12 +915,12 @@
           </div>
 
           <details style="font-size:12px;color:var(--muted)">
-            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Cài đặt Gemini API Key miễn phí (chỉ cần nhập 1 lần nếu chưa gắn trên Vercel)</summary>
+            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Nhập khóa Gemini để đọc ảnh</summary>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Dán Gemini API Key miễn phí (AIza...) vào đây..." oninput="saveGeminiKeyLocal()" />
+              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Nhập khóa Gemini riêng của bạn" autocomplete="off" />
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-outline">Lấy Key miễn phí ↗</a>
             </div>
-            <div style="margin-top:5px;font-size:11px">Key chỉ lưu riêng trên trình duyệt máy của bạn (hoặc dán vào <strong>Vercel → Settings → Environment Variables → GEMINI_API_KEY</strong> để dùng trên mọi máy).</div>
+            <div style="margin-top:5px;font-size:11px">Khóa không được lưu lại sau khi đóng hoặc tải lại trang. Ảnh gửi tới Gemini; không chọn ảnh có thông tin đăng nhập, OTP hay thông tin riêng tư.</div>
           </details>
         </div>
 
@@ -1510,7 +1510,7 @@
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
-      if (name === "form") loadGeminiKeyLocal();
+
     }
 
     // ==================== TAB 1 & 2: ACCOUNTS ====================
@@ -1674,17 +1674,8 @@
     }
 
     // ==================== AI VISION AUTO-SCAN ====================
-    function loadGeminiKeyLocal() {
-      const el = document.getElementById("ai-gemini-key");
-      if (el) el.value = localStorage.getItem("nht_gemini_api_key") || "";
-    }
-
-    function saveGeminiKeyLocal() {
-      const val = document.getElementById("ai-gemini-key").value.trim();
-      if (val) localStorage.setItem("nht_gemini_api_key", val);
-      else localStorage.removeItem("nht_gemini_api_key");
-    }
-
+    try { localStorage.removeItem("nht_gemini_api_key"); } catch {}
+ 
     function applyAiResult(res) {
       if (!res) return;
       if (res.rank) document.getElementById("f-rank").value = res.rank;
@@ -1792,7 +1783,7 @@
       document.getElementById("cancel-edit-btn").classList.add("hidden");
       document.getElementById("f-price-preview").textContent = "";
       parseSupportToControls("");
-      loadGeminiKeyLocal();
+
       renderImagePreviews();
       switchTab("form");
     }
@@ -1820,7 +1811,7 @@
       document.getElementById("cancel-edit-btn").classList.remove("hidden");
       updatePricePreview();
       parseSupportToControls(it.ho_tro || "");
-      loadGeminiKeyLocal();
+
       renderImagePreviews();
       switchTab("form");
     }
