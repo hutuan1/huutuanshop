@@ -2,13 +2,15 @@
 
 // Vercel Serverless Function (CommonJS):
 // Tự động dùng GEMINI_API_KEY lưu trên Vercel (hoặc key nhập tay từ Admin).
-// Có tự động đổi model dự phòng (2.5-flash -> 2.5-flash-lite -> 2.0-flash) khi Google quá tải 503.
+// Tự động hỏi Google danh sách model Flash mới nhất đang hoạt động để không bao giờ bị lỗi 404 hết hạn model!
 
 const MAX_IMAGE = 3 * 1024 * 1024;
 const MAX_TOTAL = 8 * 1024 * 1024;
 const MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DRIVE_HOSTS = new Set(['drive.google.com', 'drive.usercontent.google.com', 'lh3.googleusercontent.com']);
-const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
+let cachedModels = null;
+let cachedAt = 0;
 
 function driveUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
@@ -65,35 +67,67 @@ function fail(res, status, error, extra = {}) {
   return res.status(status).json({ ok: false, error, ...extra });
 }
 
-async function callGemini(apiKey, parts, model) {
-  const is25 = model.startsWith('gemini-2.5');
-  const generationConfig = {
-    temperature: 0.2,
-    responseMimeType: 'application/json',
-    maxOutputTokens: 1024
-  };
-  // Tắt thinking trên 2.5 để phản hồi siêu nhanh (2–3 giây), không bị timeout
-  if (is25) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+async function getAvailableModels(apiKey) {
+  if (cachedModels && Date.now() - cachedAt < 10 * 60 * 1000) {
+    return cachedModels;
   }
+  try {
+    const rsp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (rsp.ok) {
+      const json = await rsp.json();
+      const valid = (json.models || [])
+        .filter((m) =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /^models\/gemini-/i.test(m.name) &&
+          /flash/i.test(m.name) &&
+          !/(tts|audio|image|embedding|live|robotics|computer-use|thinking-exp)/i.test(m.name)
+        )
+        .map((m) => m.name.replace(/^models\//, ''));
 
-  const rsp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      // Ưu tiên bản ổn định mới nhất (không chứa preview/exp lên trước, rồi sort số phiên bản giảm dần)
+      valid.sort((a, b) => {
+        const aPrev = /(preview|exp)/i.test(a) ? 1 : 0;
+        const bPrev = /(preview|exp)/i.test(b) ? 1 : 0;
+        if (aPrev !== bPrev) return aPrev - bPrev;
+        return b.localeCompare(a, undefined, { numeric: true });
+      });
+
+      if (valid.length) {
+        cachedModels = valid.slice(0, 5);
+        cachedAt = Date.now();
+        return cachedModels;
+      }
+    }
+  } catch (e) {}
+
+  return ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'];
+}
+
+async function callGemini(apiKey, parts, model) {
+  return fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(22000),
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey
       },
       body: JSON.stringify({
         contents: [{ parts }],
-        generationConfig
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 2048
+        }
       })
     }
   );
-  return rsp;
 }
 
 module.exports = async (req, res) => {
@@ -113,7 +147,6 @@ module.exports = async (req, res) => {
     return fail(res, 400, 'Dữ liệu không hợp lệ');
   }
 
-  // Ưu tiên lấy GEMINI_API_KEY đã lưu bí mật trên Vercel, nếu chưa có mới lấy từ ô nhập tay
   const envKey = String(process.env.GEMINI_API_KEY || '').trim();
   const bodyKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
   const apiKey = envKey || bodyKey;
@@ -161,10 +194,11 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
 }`;
   parts.push({ text: promptText });
 
-  let lastStatus = 0;
-  let lastDetail = '';
+  const models = await getAvailableModels(apiKey);
+  const errors = [];
+  let lastStatus = 502;
 
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
       const rsp = await callGemini(apiKey, parts, model);
       lastStatus = rsp.status;
@@ -173,25 +207,20 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
         const errJson = await rsp.json().catch(() => ({}));
         return fail(res, 400, 'Gemini Key không hợp lệ hoặc chưa bật quyền: ' + (errJson?.error?.message || rsp.status));
       }
-      if (rsp.status === 429) {
-        // Nếu model này chạm hạn mức free, thử sang model dự phòng tiếp theo
-        const errJson = await rsp.json().catch(() => ({}));
-        lastDetail = errJson?.error?.message || 'Hết hạn mức tạm thời';
-        continue;
-      }
       if (!rsp.ok) {
         const errJson = await rsp.json().catch(() => ({}));
-        lastDetail = errJson?.error?.message || ('HTTP ' + rsp.status);
+        errors.push(`${model}(${rsp.status}): ${errJson?.error?.message || 'lỗi'}`);
         continue;
       }
 
       const json = await rsp.json();
-      const rawText = json?.candidates?.[0]?.content?.parts?.find(
-        (p) => typeof p.text === 'string' && !p.thought
-      )?.text || '';
+      const rawText = (json?.candidates?.[0]?.content?.parts || [])
+        .filter((p) => typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('\n');
       const match = rawText.match(/\{[\s\S]*\}/);
       if (!match) {
-        lastDetail = 'AI trả về không đúng JSON';
+        errors.push(`${model}: không có JSON`);
         continue;
       }
       const data = JSON.parse(match[0]);
@@ -210,13 +239,13 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
         }
       });
     } catch (e) {
-      lastDetail = e.message || String(e);
+      errors.push(`${model}: ${e.message || String(e)}`);
     }
   }
 
   return fail(
     res,
     lastStatus === 429 ? 429 : 502,
-    `Gemini đang bận hoặc lỗi (${lastStatus || 'timeout'}): ${lastDetail || 'Hãy thử lại sau vài giây.'}`
+    'Không gọi được Gemini: ' + errors.slice(0, 2).join(' | ')
   );
 };
