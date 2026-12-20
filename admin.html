@@ -556,6 +556,58 @@
       }
     }
 
+    /* AI Scan & Support Box */
+    .ai-box {
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(249, 115, 22, 0.1));
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .support-box {
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .support-checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+    }
+
+    .mini-chip {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-chip:hover { border-color: var(--primary); color: var(--primary); }
+
+    .type-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+    .tp-vn { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
+    .tp-indo { background: rgba(14, 165, 233, 0.16); color: #0ea5e9; }
+    .tp-pass { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -671,7 +723,13 @@
     <section id="pane-list" class="card panel">
       <div class="toolbar">
         <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:240px">
-          <input id="search-q" class="input" style="max-width:320px" placeholder="Tìm mã acc, tên súng, rank..." oninput="renderTable()" />
+          <input id="search-q" class="input" style="max-width:300px" placeholder="Tìm mã acc, tên súng, rank..." oninput="renderTable()" />
+          <select id="filter-type" class="select" style="width:auto" onchange="renderTable()">
+            <option value="all">Tất cả loại acc</option>
+            <option value="FF Việt Nam">🇻🇳 FF Việt Nam</option>
+            <option value="FF Indo">🇮🇩 FF Indo</option>
+            <option value="Acc Khách Pass">🤝 Acc Khách Pass</option>
+          </select>
           <select id="filter-status" class="select" style="width:auto" onchange="renderTable()">
             <option value="all">Tất cả trạng thái</option>
             <option value="avail">Chỉ còn hàng</option>
@@ -722,14 +780,13 @@
           <input id="f-price" class="input" required placeholder="Gõ 350000 hoặc 350k, 1tr2..." oninput="updatePricePreview()" />
         </div>
 
-        <div class="span-2">
-          <label class="field-label">Tiêu đề nổi bật *</label>
-          <input id="f-title" class="input" required placeholder="VD: MP40 Mãng Xà Lv7 + AK Rồng Xanh Lv6 + 380 Bộ Đồ" />
-        </div>
-
         <div>
-          <label class="field-label">Số lượng ảnh trong kho</label>
-          <input id="f-photos" type="number" class="input" value="80" min="1" max="500" />
+          <label class="field-label">Phân loại / Server *</label>
+          <select id="f-type" class="select">
+            <option value="FF Việt Nam">🇻🇳 FF Việt Nam</option>
+            <option value="FF Indo">🇮🇩 FF Indo</option>
+            <option value="Acc Khách Pass">🤝 Acc Khách Pass</option>
+          </select>
         </div>
         <div>
           <label class="field-label">Trạng thái</label>
@@ -740,18 +797,84 @@
         </div>
 
         <div>
-          <label class="field-label">Bậc Rank</label>
-          <input id="f-rank" class="input" placeholder="VD: Huyền Thoại, Đại Cao Thủ..." />
+          <label class="field-label">Số lượng ảnh trong kho</label>
+          <input id="f-photos" type="number" class="input" value="80" min="1" max="500" />
         </div>
         <div>
+          <label class="field-label">Bậc Rank <span style="font-weight:500;color:var(--primary)">(AI tự điền được)</span></label>
+          <input id="f-rank" class="input" placeholder="VD: Huyền Thoại, Đại Cao Thủ..." />
+        </div>
+
+        <div class="span-2">
+          <label class="field-label">Tiêu đề nổi bật * <span style="font-weight:500;color:var(--primary)">(AI có thể tự nhìn ảnh tóm tắt súng/áo)</span></label>
+          <input id="f-title" class="input" required placeholder="VD: MP40 Mãng Xà Lv7 + AK Rồng Xanh Lv6 + 380 Bộ Đồ" />
+        </div>
+
+        <div class="span-2">
           <label class="field-label">Điểm nổi bật (cách nhau dấu phẩy)</label>
           <input id="f-tags" class="input" placeholder="MP40 Mãng Xà Lv7, Quỷ Dạ Xoa, Trắng thông tin" />
+        </div>
+
+        <!-- HỖ TRỢ CỌC / GÓP / LOG / GLBT -->
+        <div class="span-2 support-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="font-size:13px;font-weight:800">💳 Hỗ trợ Giao dịch (Cọc / Trả Góp / Log Acc / GLBT)</div>
+            <button type="button" class="mini-chip" onclick="applyDefaultSupport()">⚡ Điền nhanh chuẩn Shop</button>
+          </div>
+
+          <div class="support-checks">
+            <label class="switch-row" style="padding:8px 10px;font-size:12px">
+              <input id="sup-coc" type="checkbox" onchange="buildSupportText()" />
+              ✅ Hỗ trợ Cọc giữ acc
+            </label>
+            <label class="switch-row" style="padding:8px 10px;font-size:12px">
+              <input id="sup-gop" type="checkbox" onchange="buildSupportText()" />
+              ✅ Hỗ trợ Trả Góp
+            </label>
+            <label class="switch-row" style="padding:8px 10px;font-size:12px">
+              <input id="sup-log" type="checkbox" onchange="buildSupportText()" />
+              ✅ Hỗ trợ Log acc
+            </label>
+            <label class="switch-row" style="padding:8px 10px;font-size:12px">
+              <input id="sup-glbt" type="checkbox" onchange="buildSupportText()" />
+              ✅ Hỗ trợ GLBT (Giao lưu bù trừ)
+            </label>
+          </div>
+
+          <div class="form-grid" style="gap:10px">
+            <div>
+              <label class="field-label">Góp từ bao nhiêu %? <span id="sup-gop-money" style="color:var(--success)"></span></label>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <input id="sup-gop-pct" type="number" min="10" max="90" class="input" style="width:90px" placeholder="50" oninput="onSupportParamChange('gop')" />
+                <span style="font-size:12px;font-weight:700">%</span>
+                <button type="button" class="mini-chip" onclick="setGopPct(40)">40%</button>
+                <button type="button" class="mini-chip" onclick="setGopPct(50)">50%</button>
+                <button type="button" class="mini-chip" onclick="setGopPct(60)">60%</button>
+                <button type="button" class="mini-chip" onclick="setGopPct(70)">70%</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Log acc tối đa bao nhiêu ngày?</label>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <input id="sup-log-days" type="number" min="1" max="365" class="input" style="width:90px" placeholder="15" oninput="onSupportParamChange('log')" />
+                <span style="font-size:12px;font-weight:700">ngày</span>
+                <button type="button" class="mini-chip" onclick="setLogDays(7)">7 ngày</button>
+                <button type="button" class="mini-chip" onclick="setLogDays(15)">15 ngày</button>
+                <button type="button" class="mini-chip" onclick="setLogDays(30)">30 ngày</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label">Dòng hiển thị cho khách (tự ghép từ các mục trên — bạn có thể gõ sửa thêm):</label>
+            <input id="f-support" class="input" placeholder="VD: Hỗ trợ Cọc • Góp từ 50% • Log acc 15 ngày • GLBT" />
+          </div>
         </div>
 
         <div class="span-2">
           <label class="field-label">Link thư mục FULL 80 ảnh (Google Drive / Google Photos)</label>
           <div style="display:flex;gap:8px">
-            <input id="f-full-link" class="input" placeholder="https://drive.google.com/drive/folders/..." />
+            <input id="f-full-link" class="input" placeholder="https://photos.app.goo.gl/... hoặc https://drive.google.com/drive/folders/..." />
             <button type="button" class="btn btn-outline" onclick="testUrlInput('f-full-link')">Mở thử ↗</button>
           </div>
         </div>
@@ -771,6 +894,34 @@
         <div>
           <label class="field-label">Ảnh bìa 4 (tùy chọn)</label>
           <input id="f-img4" class="input" placeholder="https://drive.google.com/file/d/.../view" oninput="renderImagePreviews()" />
+        </div>
+
+        <!-- AI VISION AUTO-FILL BOX -->
+        <div class="span-2 ai-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:14px;font-weight:800">✨ AI Tự Nhìn Ảnh → Điền Rank, Súng/Áo &amp; Tiêu Đề</div>
+              <div style="font-size:12px;color:var(--muted)">Dán 1–4 link Ảnh bìa ở trên (hoặc chọn ảnh từ máy) rồi bấm nút — AI tự soi ảnh và điền sẵn mọi ô!</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="ai-scan-links-btn" class="btn btn-primary" onclick="scanImagesWithAI('links')">
+                ✨ AI đọc từ Ảnh bìa 1–4
+              </button>
+              <label class="btn btn-outline" style="cursor:pointer">
+                📤 Chọn ảnh từ máy để AI đọc
+                <input id="ai-file-input" type="file" accept="image/*" multiple style="display:none" onchange="scanLocalFilesWithAI(event)" />
+              </label>
+            </div>
+          </div>
+
+          <details style="font-size:12px;color:var(--muted)">
+            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Cài đặt Gemini API Key miễn phí (chỉ cần nhập 1 lần nếu chưa gắn trên Vercel)</summary>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Dán Gemini API Key miễn phí (AIza...) vào đây..." oninput="saveGeminiKeyLocal()" />
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-outline">Lấy Key miễn phí ↗</a>
+            </div>
+            <div style="margin-top:5px;font-size:11px">Key chỉ lưu riêng trên trình duyệt máy của bạn (hoặc dán vào <strong>Vercel → Settings → Environment Variables → GEMINI_API_KEY</strong> để dùng trên mọi máy).</div>
+          </details>
         </div>
 
         <div class="span-2">
@@ -1359,19 +1510,34 @@
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
+      if (name === "form") loadGeminiKeyLocal();
     }
 
     // ==================== TAB 1 & 2: ACCOUNTS ====================
+    function typeBadgeHtml(loai) {
+      const s = String(loai || "").trim();
+      if (!s) return "";
+      const low = s.toLowerCase();
+      if (low.includes("indo")) return `<span class="type-pill tp-indo">🇮🇩 FF Indo</span>`;
+      if (low.includes("pass")) return `<span class="type-pill tp-pass">🤝 Khách Pass</span>`;
+      return `<span class="type-pill tp-vn">🇻🇳 FF VN</span>`;
+    }
+
     function renderTable() {
       const q = document.getElementById("search-q").value.trim().toLowerCase();
       const stFilter = document.getElementById("filter-status").value;
+      const typeFilter = document.getElementById("filter-type").value;
 
       const list = items.filter(it => {
         const av = isAvail(it.trang_thai);
         if (stFilter === "avail" && !av) return false;
         if (stFilter === "sold" && av) return false;
+        if (typeFilter !== "all") {
+          const curType = String(it.loai_acc || "FF Việt Nam").trim().toLowerCase();
+          if (curType !== typeFilter.toLowerCase()) return false;
+        }
         if (q) {
-          const hay = [it.ma_acc, it.tieu_de, it.rank, it.diem_noi_bat].join(" ").toLowerCase();
+          const hay = [it.ma_acc, it.tieu_de, it.rank, it.diem_noi_bat, it.loai_acc, it.ho_tro].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1394,9 +1560,9 @@
           <tr>
             <td>${thumb}</td>
             <td class="font-display" style="font-weight:800;white-space:nowrap">${esc(it.ma_acc)}</td>
-            <td style="max-width:290px">
-              <div style="font-weight:700;line-height:1.35">${esc(it.tieu_de)}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">${it.rank ? "🏆 " + esc(it.rank) : ""} ${it.ghi_chu ? "• " + esc(it.ghi_chu) : ""}</div>
+            <td style="max-width:310px">
+              <div style="font-weight:700;line-height:1.35">${typeBadgeHtml(it.loai_acc)}${esc(it.tieu_de)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">${it.rank ? "🏆 " + esc(it.rank) : ""}${it.ho_tro ? (it.rank ? " • " : "") + "💳 " + esc(it.ho_tro) : ""}</div>
             </td>
             <td style="font-weight:800;color:var(--primary);white-space:nowrap">${formatVND(parsePrice(it.gia))}</td>
             <td style="white-space:nowrap">${it.so_anh || 80} ảnh</td>
@@ -1425,15 +1591,208 @@
       return "MS" + String(maxNum + 1).padStart(2, "0");
     }
 
+    // ==================== HỖ TRỢ CỌC / GÓP / LOG / GLBT ====================
+    function setGopPct(val) {
+      document.getElementById("sup-gop").checked = true;
+      document.getElementById("sup-gop-pct").value = val;
+      buildSupportText();
+    }
+
+    function setLogDays(val) {
+      document.getElementById("sup-log").checked = true;
+      document.getElementById("sup-log-days").value = val;
+      buildSupportText();
+    }
+
+    function onSupportParamChange(kind) {
+      if (kind === "gop" && document.getElementById("sup-gop-pct").value) {
+        document.getElementById("sup-gop").checked = true;
+      }
+      if (kind === "log" && document.getElementById("sup-log-days").value) {
+        document.getElementById("sup-log").checked = true;
+      }
+      buildSupportText();
+    }
+
+    function applyDefaultSupport() {
+      document.getElementById("sup-coc").checked = true;
+      document.getElementById("sup-gop").checked = true;
+      document.getElementById("sup-gop-pct").value = 50;
+      document.getElementById("sup-log").checked = true;
+      document.getElementById("sup-log-days").value = 15;
+      document.getElementById("sup-glbt").checked = true;
+      buildSupportText();
+      showToast("⚡ Đã điền nhanh chính sách Cọc • Góp 50% • Log 15 ngày • GLBT");
+    }
+
+    function buildSupportText() {
+      const parts = [];
+      const coc = document.getElementById("sup-coc").checked;
+      const gop = document.getElementById("sup-gop").checked;
+      const gopPct = parseInt(document.getElementById("sup-gop-pct").value, 10);
+      const log = document.getElementById("sup-log").checked;
+      const logDays = parseInt(document.getElementById("sup-log-days").value, 10);
+      const glbt = document.getElementById("sup-glbt").checked;
+
+      if (coc) parts.push("Hỗ trợ Cọc");
+      if (gop) parts.push(gopPct ? `Góp từ ${gopPct}%` : "Hỗ trợ Trả Góp");
+      if (log) parts.push(logDays ? `Log acc ${logDays} ngày` : "Hỗ trợ Log acc");
+      if (glbt) parts.push("GLBT");
+
+      document.getElementById("f-support").value = parts.join(" • ");
+      updateGopMoneyPreview();
+    }
+
+    function updateGopMoneyPreview() {
+      const price = parsePrice(document.getElementById("f-price").value);
+      const pct = parseInt(document.getElementById("sup-gop-pct").value, 10);
+      const el = document.getElementById("sup-gop-money");
+      if (price > 0 && pct >= 10 && pct <= 90) {
+        const minUpfront = Math.round((price * pct) / 100);
+        el.textContent = `(trả trước từ ${formatVND(minUpfront)})`;
+      } else {
+        el.textContent = "";
+      }
+    }
+
+    function parseSupportToControls(text) {
+      const s = String(text || "");
+      const low = s.toLowerCase();
+      document.getElementById("sup-coc").checked = low.includes("cọc") || low.includes("coc");
+      document.getElementById("sup-gop").checked = low.includes("góp") || low.includes("gop");
+      document.getElementById("sup-log").checked = low.includes("log");
+      document.getElementById("sup-glbt").checked = low.includes("glbt") || low.includes("giao lưu");
+
+      const pctMatch = s.match(/(\d{2})\s*%/);
+      document.getElementById("sup-gop-pct").value = pctMatch ? pctMatch[1] : "";
+
+      const dayMatch = s.match(/(\d+)\s*ng[àa]y/i);
+      document.getElementById("sup-log-days").value = dayMatch ? dayMatch[1] : "";
+
+      document.getElementById("f-support").value = s;
+      updateGopMoneyPreview();
+    }
+
+    // ==================== AI VISION AUTO-SCAN ====================
+    function loadGeminiKeyLocal() {
+      const el = document.getElementById("ai-gemini-key");
+      if (el) el.value = localStorage.getItem("nht_gemini_api_key") || "";
+    }
+
+    function saveGeminiKeyLocal() {
+      const val = document.getElementById("ai-gemini-key").value.trim();
+      if (val) localStorage.setItem("nht_gemini_api_key", val);
+      else localStorage.removeItem("nht_gemini_api_key");
+    }
+
+    function applyAiResult(res) {
+      if (!res) return;
+      if (res.rank) document.getElementById("f-rank").value = res.rank;
+      if (res.tieu_de) document.getElementById("f-title").value = res.tieu_de;
+      if (res.diem_noi_bat) document.getElementById("f-tags").value = res.diem_noi_bat;
+      if (res.ghi_chu && !document.getElementById("f-note").value.trim()) {
+        document.getElementById("f-note").value = res.ghi_chu;
+      }
+      if (res.loai_acc === "FF Indo" || res.loai_acc === "FF Việt Nam") {
+        document.getElementById("f-type").value = res.loai_acc;
+      }
+      showToast("✨ AI đã đọc xong ảnh và tự điền Rank + Tiêu đề + Điểm nổi bật!");
+    }
+
+    async function scanImagesWithAI() {
+      const urls = ["f-img1", "f-img2", "f-img3", "f-img4"]
+        .map(id => document.getElementById(id).value.trim())
+        .filter(Boolean);
+
+      if (!urls.length) {
+        return showToast("⚠️ Hãy dán ít nhất 1 link Ảnh bìa ở trên (hoặc bấm Chọn ảnh từ máy)!");
+      }
+
+      const btn = document.getElementById("ai-scan-links-btn");
+      btn.disabled = true;
+      btn.textContent = "⏳ AI đang soi ảnh...";
+
+      try {
+        const apiKey = (document.getElementById("ai-gemini-key")?.value || "").trim();
+        const r = await fetch("/api/ai-scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageUrls: urls, apiKey })
+        });
+        const data = await r.json();
+        if (!data.ok) throw new Error(data.error || "AI không đọc được ảnh");
+        applyAiResult(data.result);
+      } catch (err) {
+        showToast("❌ " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ AI đọc từ Ảnh bìa 1–4";
+      }
+    }
+
+    function fileToCompressedBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const maxW = 1024;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            resolve({ mimeType: "image/jpeg", data: dataUrl.split(",")[1] });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function scanLocalFilesWithAI(e) {
+      const files = Array.from(e.target.files || []).slice(0, 4);
+      e.target.value = "";
+      if (!files.length) return;
+
+      const btn = document.getElementById("ai-scan-links-btn");
+      btn.disabled = true;
+      btn.textContent = "⏳ AI đang đọc " + files.length + " ảnh...";
+
+      try {
+        const imageBase64s = await Promise.all(files.map(fileToCompressedBase64));
+        const apiKey = (document.getElementById("ai-gemini-key")?.value || "").trim();
+        const r = await fetch("/api/ai-scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64s, apiKey })
+        });
+        const data = await r.json();
+        if (!data.ok) throw new Error(data.error || "AI không đọc được ảnh");
+        applyAiResult(data.result);
+      } catch (err) {
+        showToast("❌ " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ AI đọc từ Ảnh bìa 1–4";
+      }
+    }
+
     function startAddNew() {
       editingCode = null;
       document.getElementById("acc-form").reset();
       document.getElementById("f-code").value = suggestNextCode();
+      document.getElementById("f-type").value = "FF Việt Nam";
       document.getElementById("f-photos").value = 80;
       document.getElementById("f-status").value = "Còn hàng";
       document.getElementById("form-heading").textContent = "➕ Thêm acc mới vào kho";
       document.getElementById("cancel-edit-btn").classList.add("hidden");
       document.getElementById("f-price-preview").textContent = "";
+      parseSupportToControls("");
+      loadGeminiKeyLocal();
       renderImagePreviews();
       switchTab("form");
     }
@@ -1444,6 +1803,7 @@
       editingCode = code;
       document.getElementById("f-code").value = it.ma_acc || "";
       document.getElementById("f-price").value = it.gia || "";
+      document.getElementById("f-type").value = it.loai_acc || "FF Việt Nam";
       document.getElementById("f-title").value = it.tieu_de || "";
       document.getElementById("f-photos").value = it.so_anh || 80;
       document.getElementById("f-status").value = isAvail(it.trang_thai) ? "Còn hàng" : "Đã bán";
@@ -1459,6 +1819,8 @@
       document.getElementById("form-heading").textContent = "✏️ Đang sửa mã acc: " + code;
       document.getElementById("cancel-edit-btn").classList.remove("hidden");
       updatePricePreview();
+      parseSupportToControls(it.ho_tro || "");
+      loadGeminiKeyLocal();
       renderImagePreviews();
       switchTab("form");
     }
@@ -1466,6 +1828,7 @@
     function updatePricePreview() {
       const p = parsePrice(document.getElementById("f-price").value);
       document.getElementById("f-price-preview").textContent = p ? "→ " + formatVND(p) : "";
+      updateGopMoneyPreview();
     }
 
     function renderImagePreviews() {
@@ -1492,7 +1855,9 @@
         anh_bia_3: document.getElementById("f-img3").value.trim(),
         anh_bia_4: document.getElementById("f-img4").value.trim(),
         link_full_anh: document.getElementById("f-full-link").value.trim(),
-        ghi_chu: document.getElementById("f-note").value.trim()
+        ghi_chu: document.getElementById("f-note").value.trim(),
+        loai_acc: document.getElementById("f-type").value || "FF Việt Nam",
+        ho_tro: document.getElementById("f-support").value.trim()
       };
 
       const btn = document.getElementById("save-btn");
@@ -1959,7 +2324,7 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
     }
 
     function exportCSV() {
-      const cols = ["ma_acc","tieu_de","gia","so_anh","trang_thai","rank","diem_noi_bat","anh_bia_1","anh_bia_2","anh_bia_3","anh_bia_4","link_full_anh","ghi_chu"];
+      const cols = ["ma_acc","tieu_de","gia","so_anh","trang_thai","rank","diem_noi_bat","anh_bia_1","anh_bia_2","anh_bia_3","anh_bia_4","link_full_anh","ghi_chu","loai_acc","ho_tro"];
       const csvCell = v => {
         const s = String(v === undefined || v === null ? "" : v);
         return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

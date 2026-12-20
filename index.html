@@ -952,6 +952,40 @@
     .tier-hot { background: linear-gradient(135deg, #f97316, #dc2626); }
     .tier-budget { background: linear-gradient(135deg, #10b981, #059669); }
 
+    .server-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+      color: #fff;
+      letter-spacing: 0.3px;
+      backdrop-filter: blur(8px);
+    }
+    .sv-vn { background: rgba(220, 38, 38, 0.88); }
+    .sv-indo { background: rgba(2, 132, 199, 0.9); }
+    .sv-pass { background: rgba(217, 119, 6, 0.92); }
+
+    .support-strip {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--success);
+      background: var(--success-soft);
+      border-radius: 8px;
+      padding: 5px 9px;
+      line-height: 1.35;
+    }
+
+    .support-modal-card {
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--success-soft);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .support-modal-card.show { display: flex; }
+
     .fav-btn {
       position: absolute;
       top: 10px;
@@ -1452,6 +1486,15 @@
         </button>
       </div>
 
+      <div class="filter-row-bottom" style="padding-bottom:8px;border-bottom:1px solid var(--glass-border)">
+        <div class="chips" id="type-chips">
+          <button class="chip active" data-type="all" onclick="setTypeFilter('all')">🌐 Tất cả loại</button>
+          <button class="chip" data-type="FF Việt Nam" onclick="setTypeFilter('FF Việt Nam')">🇻🇳 FF Việt Nam</button>
+          <button class="chip" data-type="FF Indo" onclick="setTypeFilter('FF Indo')">🇮🇩 FF Indo</button>
+          <button class="chip" data-type="Acc Khách Pass" onclick="setTypeFilter('Acc Khách Pass')">🤝 Acc Khách Pass</button>
+        </div>
+      </div>
+
       <div class="filter-row-bottom">
         <div class="chips" id="price-chips"></div>
         <span id="result-meta" style="font-size:12px;color:var(--text-muted);font-weight:600">Đang tải...</span>
@@ -1510,6 +1553,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span id="m-code" class="code-badge font-display"></span>
+            <span id="m-type" class="server-badge" style="display:none"></span>
             <span id="m-status" class="status-chip"></span>
             <span id="m-rank" class="spec-chip" style="display:none"></span>
           </div>
@@ -1532,6 +1576,12 @@
         <a id="m-drive-btn" href="#" target="_blank" rel="noopener" class="btn btn-fire">
           Mở kho ảnh ngay ↗
         </a>
+      </div>
+
+      <div id="m-support-card" class="support-modal-card">
+        <div style="font-size:12px;font-weight:800;color:var(--success)">💳 Hỗ trợ Cọc / Trả Góp / Log Acc / GLBT</div>
+        <div id="m-support-text" style="font-size:13px;font-weight:700"></div>
+        <div id="m-support-calc" style="font-size:12px;color:var(--text-muted)"></div>
       </div>
 
       <div id="m-tags" class="spec-chips"></div>
@@ -1678,6 +1728,7 @@
 
     let allAccounts = [];
     let activePriceId = "all";
+    let activeTypeFilter = "all";
     let onlyAvailable = true;
     let onlyFavs = false;
     let currentAcc = null;
@@ -1863,7 +1914,9 @@
           tags: tagsRaw ? tagsRaw.split(/[,;|]/).map(s => s.trim()).filter(Boolean) : [],
           covers,
           fullLink: val(r, ["link_full_anh", "link_drive", "link_anh", "link", "album"]),
-          note: val(r, ["ghi_chu", "note"])
+          note: val(r, ["ghi_chu", "note"]),
+          loaiAcc: val(r, ["loai_acc", "server", "phan_loai"]),
+          hoTro: val(r, ["ho_tro", "chinh_sach", "gop_coc"])
         });
       }
       return out;
@@ -2041,7 +2094,9 @@
           tags: tagsRaw ? String(tagsRaw).split(/[,;|]/).map(s => s.trim()).filter(Boolean) : [],
           covers,
           fullLink: String(r.link_full_anh || "").trim(),
-          note: String(r.ghi_chu || "").trim()
+          note: String(r.ghi_chu || "").trim(),
+          loaiAcc: String(r.loai_acc || "").trim(),
+          hoTro: String(r.ho_tro || "").trim()
         };
       });
     }
@@ -2207,6 +2262,21 @@
       if (currentAcc && currentAcc.code === code) updateModalFavBtn();
     }
 
+    function setTypeFilter(type) {
+      activeTypeFilter = type;
+      document.querySelectorAll("#type-chips .chip").forEach(c => c.classList.toggle("active", c.dataset.type === type));
+      renderCatalog();
+    }
+
+    function serverBadgeInfo(loai) {
+      const s = String(loai || "").trim();
+      if (!s) return null;
+      const low = s.toLowerCase();
+      if (low.includes("indo")) return { cls: "sv-indo", label: "🇮🇩 FF INDO" };
+      if (low.includes("pass")) return { cls: "sv-pass", label: "🤝 KHÁCH PASS" };
+      return { cls: "sv-vn", label: "🇻🇳 FF VN" };
+    }
+
     function tierBadgeHTML(price) {
       if (price >= 1000000) return `<span class="tier-badge tier-vip font-display">👑 VIP</span>`;
       if (price >= 350000) return `<span class="tier-badge tier-hot font-display">🔥 HOT</span>`;
@@ -2222,12 +2292,16 @@
       let list = allAccounts.filter(acc => {
         if (onlyAvailable && !acc.available) return false;
         if (onlyFavs && !favorites.has(acc.code)) return false;
+        if (activeTypeFilter !== "all") {
+          const curType = String(acc.loaiAcc || "FF Việt Nam").trim().toLowerCase();
+          if (curType !== activeTypeFilter.toLowerCase()) return false;
+        }
         if (pf && pf.id !== "all") {
           if (pf.min != null && acc.price < pf.min) return false;
           if (pf.max != null && acc.price > pf.max) return false;
         }
         if (q) {
-          const hay = [acc.code, acc.title, acc.rank, acc.note, ...(acc.tags || [])].join(" ").toLowerCase();
+          const hay = [acc.code, acc.title, acc.rank, acc.note, acc.loaiAcc, acc.hoTro, ...(acc.tags || [])].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2241,13 +2315,14 @@
 
       const grid = document.getElementById("catalog-grid");
       if (!list.length) {
-        grid.innerHTML = `<div class="state-box glass">Không tìm thấy acc nào phù hợp bộ lọc hiện tại. Thử đổi mức giá hoặc bấm <strong>Tất cả</strong> nhé!</div>`;
+        grid.innerHTML = `<div class="state-box glass">Không tìm thấy acc nào phù hợp bộ lọc hiện tại. Thử đổi loại acc hoặc mức giá nhé!</div>`;
         return;
       }
 
       grid.innerHTML = list.map((acc, idx) => {
         const isVip = acc.price >= 1000000;
         const isSaved = favorites.has(acc.code);
+        const sv = serverBadgeInfo(acc.loaiAcc);
         const media = acc.covers && acc.covers[0]
           ? `<img src="${esc(acc.covers[0])}" alt="${esc(acc.code)}" loading="lazy" onerror="this.outerHTML=getFallbackSVG('${esc(acc.code)}',${idx})" />`
           : esportsCoverSVG(acc, idx);
@@ -2264,6 +2339,7 @@
                 <div class="media-overlay-grad"></div>
                 <div class="media-top-left">
                   <span class="code-badge font-display">${esc(acc.code)}</span>
+                  ${sv ? `<span class="server-badge ${sv.cls} font-display">${sv.label}</span>` : ""}
                   ${tierBadgeHTML(acc.price)}
                 </div>
                 <button class="fav-btn ${isSaved ? "saved" : ""}" onclick="toggleFav('${esc(acc.code)}', event)" title="Lưu vào yêu thích">
@@ -2282,6 +2358,7 @@
                   <span class="status-chip ${acc.available ? "st-ok" : "st-no"}">${acc.available ? "● Còn hàng" : "● Đã bán"}</span>
                 </div>
                 <h3 class="card-title" onclick="openModal('${esc(acc.code)}')">${esc(acc.title)}</h3>
+                ${acc.hoTro ? `<div class="support-strip">💳 ${esc(acc.hoTro)}</div>` : ""}
                 <div class="spec-chips">
                   ${(acc.tags || []).slice(0, 3).map(t => `<span class="spec-chip">${esc(t)}</span>`).join("")}
                 </div>
@@ -2316,6 +2393,15 @@
       currentAcc = acc;
 
       document.getElementById("m-code").textContent = acc.code;
+      const svInfo = serverBadgeInfo(acc.loaiAcc);
+      const mType = document.getElementById("m-type");
+      if (svInfo) {
+        mType.textContent = svInfo.label;
+        mType.className = "server-badge font-display " + svInfo.cls;
+        mType.style.display = "inline-block";
+      } else {
+        mType.style.display = "none";
+      }
       const st = document.getElementById("m-status");
       st.textContent = acc.available ? "● Còn hàng" : "● Đã bán";
       st.className = "status-chip " + (acc.available ? "st-ok" : "st-no");
@@ -2361,6 +2447,23 @@
           showToast("Chưa gắn link Drive cho acc mẫu này — bạn nhắn Zalo để xem ảnh nhé!");
         };
         dBtn.textContent = "Chưa gắn link Drive";
+      }
+
+      const supCard = document.getElementById("m-support-card");
+      if (acc.hoTro) {
+        document.getElementById("m-support-text").textContent = acc.hoTro;
+        const pctMatch = acc.hoTro.match(/(\d{2})\s*%/);
+        const calcEl = document.getElementById("m-support-calc");
+        if (pctMatch && acc.price > 0) {
+          const pct = parseInt(pctMatch[1], 10);
+          const minUpfront = Math.round((acc.price * pct) / 100);
+          calcEl.textContent = `💰 Chỉ cần trả trước từ ${formatVND(minUpfront)} (${pct}%) để nhận acc góp!`;
+        } else {
+          calcEl.textContent = "Nhắn Zalo chính chủ để được tư vấn thủ tục nhanh trong 2 phút.";
+        }
+        supCard.classList.add("show");
+      } else {
+        supCard.classList.remove("show");
       }
 
       document.getElementById("m-tags").innerHTML = (acc.tags || []).map(t => `<span class="spec-chip">✓ ${esc(t)}</span>`).join("");
