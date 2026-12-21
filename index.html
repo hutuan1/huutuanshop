@@ -1814,9 +1814,20 @@
       if (m1) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w1000`;
       const m2 = u.match(/drive\.google\.com\/(?:open|uc)\?.*[?&]?id=([a-zA-Z0-9_-]+)/);
       if (m2) return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w1000`;
-      return u;
+      return safeLink(u);
     }
 
+    function safeLink(value, allowAnchor = false) {
+      const raw = String(value || "").trim();
+      if (allowAnchor && /^#[a-zA-Z0-9_-]+$/.test(raw)) return raw;
+      try {
+        const parsed = new URL(raw);
+        return parsed.protocol === "https:" && !parsed.username && !parsed.password ? parsed.href : "";
+      } catch { return ""; }
+    }
+    function jsArg(value) {
+      return esc(JSON.stringify(String(value == null ? "" : value)));
+    }
     function esc(s) {
       return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
@@ -1913,7 +1924,7 @@
           rank: val(r, ["rank", "bac_rank"]),
           tags: tagsRaw ? tagsRaw.split(/[,;|]/).map(s => s.trim()).filter(Boolean) : [],
           covers,
-          fullLink: val(r, ["link_full_anh", "link_drive", "link_anh", "link", "album"]),
+          fullLink: safeLink(val(r, ["link_full_anh", "link_drive", "link_anh", "link", "album"])),
           note: val(r, ["ghi_chu", "note"]),
           loaiAcc: val(r, ["loai_acc", "server", "phan_loai"]),
           hoTro: val(r, ["ho_tro", "chinh_sach", "gop_coc"])
@@ -1947,7 +1958,7 @@
         const hasText = b.title || b.subtitle || b.buttonText;
         const isExternal = b.link && !String(b.link).startsWith("#");
         const targetAttr = isExternal ? `target="_blank" rel="noopener"` : "";
-        const wrapStart = (!hasText && b.link) ? `<a href="${esc(b.link)}" ${targetAttr} style="position:absolute;inset:0;z-index:3"></a>` : "";
+        const wrapStart = (!hasText && b.link) ? `<a href="${esc(safeLink(b.link, true))}" ${targetAttr} style="position:absolute;inset:0;z-index:3"></a>` : "";
 
         return `
           <div class="banner-slide alt-${i % 3}">
@@ -1960,7 +1971,7 @@
                 ${b.subtitle ? `<div class="banner-sub">${esc(b.subtitle)}</div>` : ""}
                 ${b.buttonText && b.link ? `
                   <div style="margin-top:4px">
-                    <a href="${esc(b.link)}" ${targetAttr} class="btn btn-fire" style="padding:8px 14px;font-size:12px">${esc(b.buttonText)} ↗</a>
+                    <a href="${esc(safeLink(b.link, true))}" ${targetAttr} class="btn btn-fire" style="padding:8px 14px;font-size:12px">${esc(b.buttonText)} ↗</a>
                   </div>
                 ` : ""}
               </div>
@@ -2044,7 +2055,7 @@
       const cta = document.getElementById("hero-actions");
       let ctaHtml = `
         <a href="#kho-acc" class="btn btn-fire">🔥 Khám phá kho acc</a>
-        <a id="hero-zalo-btn" href="${zaloUrl}" target="_blank" rel="noopener" class="btn btn-zalo">💬 Nhắn Zalo: ${pretty}</a>
+        <a id="hero-zalo-btn" href="${zaloUrl}" target="_blank" rel="noopener" class="btn btn-zalo">💬 Nhắn Zalo: ${esc(pretty)}</a>
       `;
       const zaloBoxes = Array.isArray(CFG.ZALO_BOXES) && CFG.ZALO_BOXES.some(b => b && b.url)
         ? CFG.ZALO_BOXES.filter(b => b && b.url)
@@ -2052,16 +2063,16 @@
 
       zaloBoxes.forEach((b, i) => {
         const label = (b.name || "").trim() || `Box Zalo ${i + 1}`;
-        ctaHtml += `<a href="${esc(b.url)}" target="_blank" rel="noopener" class="btn btn-glass">👥 ${esc(label)}</a>`;
+        ctaHtml += `<a href="${esc(safeLink(b.url))}" target="_blank" rel="noopener" class="btn btn-glass">👥 ${esc(label)}</a>`;
       });
       if (CFG.TELEGRAM_URL) {
-        ctaHtml += `<a href="${esc(CFG.TELEGRAM_URL)}" target="_blank" rel="noopener" class="btn btn-glass">✈️ Box Telegram</a>`;
+        ctaHtml += `<a href="${esc(safeLink(CFG.TELEGRAM_URL))}" target="_blank" rel="noopener" class="btn btn-glass">✈️ Box Telegram</a>`;
       }
       if (CFG.FACEBOOK_URL) {
-        ctaHtml += `<a href="${esc(CFG.FACEBOOK_URL)}" target="_blank" rel="noopener" class="btn btn-glass">📘 Facebook</a>`;
+        ctaHtml += `<a href="${esc(safeLink(CFG.FACEBOOK_URL))}" target="_blank" rel="noopener" class="btn btn-glass">📘 Facebook</a>`;
       }
       if (CFG.TIKTOK_URL) {
-        ctaHtml += `<a href="${esc(CFG.TIKTOK_URL)}" target="_blank" rel="noopener" class="btn btn-glass">🎵 TikTok</a>`;
+        ctaHtml += `<a href="${esc(safeLink(CFG.TIKTOK_URL))}" target="_blank" rel="noopener" class="btn btn-glass">🎵 TikTok</a>`;
       }
       cta.innerHTML = ctaHtml;
 
@@ -2093,7 +2104,7 @@
           rank: String(r.rank || "").trim(),
           tags: tagsRaw ? String(tagsRaw).split(/[,;|]/).map(s => s.trim()).filter(Boolean) : [],
           covers,
-          fullLink: String(r.link_full_anh || "").trim(),
+          fullLink: safeLink(r.link_full_anh),
           note: String(r.ghi_chu || "").trim(),
           loaiAcc: String(r.loai_acc || "").trim(),
           hoTro: String(r.ho_tro || "").trim()
@@ -2116,7 +2127,7 @@
           const data = await res.json();
           if (data.ok) {
             if (data.settings && typeof data.settings === "object") {
-              CFG = Object.assign({}, CFG, data.settings);
+              CFG = Object.assign({}, CFG, Object.fromEntries(Object.entries(data.settings).filter(([key]) => !["ADMIN_API_URL","GOOGLE_SHEET_CSV_URL","GOOGLE_SHEET_EDIT_URL","PRICE_FILTERS"].includes(key))));
               initShop();
             }
             if (Array.isArray(data.items)) {
@@ -2184,7 +2195,7 @@
       }
       const idx = allAccounts.indexOf(vip);
       const thumb = vip.covers && vip.covers[0]
-        ? `<img src="${esc(vip.covers[0])}" alt="${esc(vip.code)}" onerror="this.outerHTML=getFallbackSVG('${esc(vip.code)}',${idx})" />`
+        ? `<img src="${esc(vip.covers[0])}" alt="${esc(vip.code)}" onerror="this.outerHTML=getFallbackSVG(${jsArg(vip.code)},${idx})" />`
         : esportsCoverSVG(vip, idx);
 
       spotEl.innerHTML = `
@@ -2193,14 +2204,14 @@
           <span class="code-badge font-display">${esc(vip.code)}</span>
         </div>
         <div class="spotlight-body">
-          <div class="spotlight-thumb" onclick="openModal('${esc(vip.code)}')">${thumb}</div>
+          <div class="spotlight-thumb" onclick="openModal(${jsArg(vip.code)})">${thumb}</div>
           <div style="min-width:0">
             <div style="font-size:13px;font-weight:800;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(vip.title)}</div>
             <div class="price-text font-display" style="font-size:19px;margin-top:4px">${formatVND(vip.price)}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px">📷 ${vip.photos} ảnh ${vip.rank ? "• 🏆 " + esc(vip.rank) : ""}</div>
           </div>
         </div>
-        <button class="btn btn-fire" style="width:100%;padding:9px" onclick="openModal('${esc(vip.code)}')">
+        <button class="btn btn-fire" style="width:100%;padding:9px" onclick="openModal(${jsArg(vip.code)})">
           Soi acc VIP này ngay ↗
         </button>
       `;
@@ -2324,17 +2335,17 @@
         const isSaved = favorites.has(acc.code);
         const sv = serverBadgeInfo(acc.loaiAcc);
         const media = acc.covers && acc.covers[0]
-          ? `<img src="${esc(acc.covers[0])}" alt="${esc(acc.code)}" loading="lazy" onerror="this.outerHTML=getFallbackSVG('${esc(acc.code)}',${idx})" />`
+          ? `<img src="${esc(acc.covers[0])}" alt="${esc(acc.code)}" loading="lazy" onerror="this.outerHTML=getFallbackSVG(${jsArg(acc.code)},${idx})" />`
           : esportsCoverSVG(acc, idx);
 
         const driveBtn = acc.fullLink
-          ? `<a class="btn btn-glass" href="${esc(acc.fullLink)}" target="_blank" rel="noopener">📂 ${acc.photos} ảnh</a>`
-          : `<button class="btn btn-glass" onclick="openModal('${esc(acc.code)}')">📂 ${acc.photos} ảnh</button>`;
+          ? `<a class="btn btn-glass" href="${esc(safeLink(acc.fullLink))}" target="_blank" rel="noopener">📂 ${acc.photos} ảnh</a>`
+          : `<button class="btn btn-glass" onclick="openModal(${jsArg(acc.code)})">📂 ${acc.photos} ảnh</button>`;
 
         return `
           <article class="acc-card glass ${isVip ? "is-vip" : ""}" onmousemove="cardGlow(event, this)">
             <div>
-              <div class="card-media" onclick="openModal('${esc(acc.code)}')">
+              <div class="card-media" onclick="openModal(${jsArg(acc.code)})">
                 ${media}
                 <div class="media-overlay-grad"></div>
                 <div class="media-top-left">
@@ -2342,7 +2353,7 @@
                   ${sv ? `<span class="server-badge ${sv.cls} font-display">${sv.label}</span>` : ""}
                   ${tierBadgeHTML(acc.price)}
                 </div>
-                <button class="fav-btn ${isSaved ? "saved" : ""}" onclick="toggleFav('${esc(acc.code)}', event)" title="Lưu vào yêu thích">
+                <button class="fav-btn ${isSaved ? "saved" : ""}" onclick="toggleFav(${jsArg(acc.code)}, event)" title="Lưu vào yêu thích">
                   ${isSaved ? "❤️" : "🤍"}
                 </button>
                 <div class="media-bottom">
@@ -2357,7 +2368,7 @@
                   <span class="price-text font-display">${formatVND(acc.price)}</span>
                   <span class="status-chip ${acc.available ? "st-ok" : "st-no"}">${acc.available ? "● Còn hàng" : "● Đã bán"}</span>
                 </div>
-                <h3 class="card-title" onclick="openModal('${esc(acc.code)}')">${esc(acc.title)}</h3>
+                <h3 class="card-title" onclick="openModal(${jsArg(acc.code)})">${esc(acc.title)}</h3>
                 ${acc.hoTro ? `<div class="support-strip">💳 ${esc(acc.hoTro)}</div>` : ""}
                 <div class="spec-chips">
                   ${(acc.tags || []).slice(0, 3).map(t => `<span class="spec-chip">${esc(t)}</span>`).join("")}
@@ -2366,7 +2377,7 @@
             </div>
 
             <div class="card-foot">
-              <button class="btn btn-fire" onclick="openModal('${esc(acc.code)}')">Soi chi tiết &amp; Mua</button>
+              <button class="btn btn-fire" onclick="openModal(${jsArg(acc.code)})">Soi chi tiết &amp; Mua</button>
               ${driveBtn}
             </div>
           </article>
@@ -2421,7 +2432,7 @@
         if (acc.covers.length > 1) {
           thumbs.style.display = "grid";
           thumbs.innerHTML = acc.covers.map((src, i) => `
-            <button class="thumb-btn ${i === 0 ? "active" : ""}" onclick="pickThumb(this, '${esc(src)}')">
+            <button class="thumb-btn ${i === 0 ? "active" : ""}" onclick="pickThumb(this, ${jsArg(src)})">
               <img src="${esc(src)}" alt="Ảnh ${i + 1}" />
             </button>
           `).join("");
@@ -2437,7 +2448,7 @@
 
       const dBtn = document.getElementById("m-drive-btn");
       if (acc.fullLink) {
-        dBtn.href = acc.fullLink;
+        dBtn.href = safeLink(acc.fullLink) || "#";
         dBtn.onclick = null;
         dBtn.textContent = `Mở full ${acc.photos} ảnh ↗`;
       } else {
@@ -2482,7 +2493,7 @@
 
     function setStageImg(src) {
       document.getElementById("m-stage").innerHTML =
-        `<img src="${esc(src)}" alt="Ảnh chi tiết" style="cursor:zoom-in" onclick="window.open('${esc(src)}','_blank')" />`;
+        `<img src="${esc(src)}" alt="Ảnh chi tiết" style="cursor:zoom-in" onclick="window.open(${jsArg(src)},'_blank')" />`;
     }
 
     function pickThumb(btn, src) {
