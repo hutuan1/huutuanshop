@@ -1,11 +1,11 @@
 'use strict';
 
 // Vercel Serverless Function (CommonJS):
-// Tự động dùng GEMINI_API_KEY lưu trên Vercel (hoặc key nhập tay từ Admin).
+// Chỉ dùng khóa Gemini của phiên quản trị hiện tại.
 // Tự động hỏi Google danh sách model Flash mới nhất đang hoạt động để không bao giờ bị lỗi 404 hết hạn model!
 
-const MAX_IMAGE = 3 * 1024 * 1024;
-const MAX_TOTAL = 8 * 1024 * 1024;
+const MAX_IMAGE = 1024 * 1024;
+const MAX_TOTAL = 2.5 * 1024 * 1024;
 const MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DRIVE_HOSTS = new Set(['drive.google.com', 'drive.usercontent.google.com', 'lh3.googleusercontent.com']);
 
@@ -47,8 +47,8 @@ async function readDriveImage(url) {
       await rsp.body?.cancel();
       throw new Error('Không tải được ảnh Google Drive (kiểm tra quyền công khai)');
     }
-    const bytes = Buffer.from(await rsp.arrayBuffer());
-    if (bytes.length < 12 || bytes.length > MAX_IMAGE) throw new Error('Ảnh quá lớn hoặc bị lỗi');
+    const bytes = await boundedImage(rsp, MAX_IMAGE);
+    if (!imageSignature(mime, bytes)) throw new Error("Ảnh không hợp lệ");
     return { mime, bytes };
   }
   throw new Error('Quá nhiều lượt chuyển hướng');
@@ -58,8 +58,9 @@ function readUpload(img) {
   const d = img?.data;
   const mime = img?.mimeType;
   if (!MIME.has(mime) || typeof d !== 'string' || !d.length) throw new Error('Ảnh tải lên không hợp lệ');
-  const bytes = Buffer.from(d, 'base64');
-  if (bytes.length < 12 || bytes.length > MAX_IMAGE) throw new Error('Ảnh quá lớn');
+  if (d.length > Math.ceil(MAX_IMAGE/3)*4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(d)) throw new Error("Ảnh không hợp lệ");
+  const bytes = Buffer.from(d, "base64");
+  if (bytes.length > MAX_IMAGE || !imageSignature(mime,bytes)) throw new Error("Ảnh không hợp lệ");
   return { mime, bytes };
 }
 
@@ -74,6 +75,7 @@ async function getAvailableModels(apiKey) {
   try {
     const rsp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
       headers: { 'x-goog-api-key': apiKey },
+      redirect: 'error',
       signal: AbortSignal.timeout(8000)
     });
     if (rsp.ok) {
@@ -130,6 +132,45 @@ async function callGemini(apiKey, parts, model) {
   );
 }
 
+const ADMIN_URL = "https://script.google.com/macros/s/AKfycbzM1gc7-nq0q07LzOmpad3xxWzgljiGtGlFMHHhVg_Oitdi55AQDDAUIEpC_LVnXpGW/exec";
+async function authorized(token) {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return false;
+  try {
+    const r = await fetch(ADMIN_URL, {method:"POST",body:JSON.stringify({action:"verifySession",token}),redirect:"manual",signal:AbortSignal.timeout(6000)});
+    let result = r;
+    if ([301,302,303].includes(r.status)) {
+      const next = new URL(r.headers.get("location"));
+      if (next.protocol !== "https:" || next.hostname !== "script.googleusercontent.com" || next.username || next.password || next.port) return false;
+      result = await fetch(next, {redirect:"error",signal:AbortSignal.timeout(6000)});
+    }
+    return result.ok && (await result.json()).ok === true;
+  } catch { return false; }
+}
+
+function imageSignature(mime, b) {
+  if (mime === "image/png") return b.length >= 12 && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mime === "image/jpeg") return b.length >= 12 && b[0] === 255 && b[1] === 216 && b[2] === 255;
+  return mime === "image/webp" && b.length >= 12 && b.toString("ascii",0,4) === "RIFF" && b.toString("ascii",8,12) === "WEBP";
+}
+
+async function boundedImage(response, max) {
+  const declared = Number(response.headers.get("content-length"));
+  if (declared > max) { await response.body?.cancel(); throw new Error("Ảnh quá lớn"); }
+  if (!response.body) throw new Error("Không có ảnh");
+  const reader=response.body.getReader(), parts=[];
+  let size=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      size+=value.byteLength;
+      if(size>max) throw new Error("Ảnh quá lớn");
+      parts.push(Buffer.from(value));
+    }
+  } finally { await reader.cancel().catch(()=>{}); }
+  return Buffer.concat(parts,size);
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -147,16 +188,16 @@ module.exports = async (req, res) => {
     return fail(res, 400, 'Dữ liệu không hợp lệ');
   }
 
-  const envKey = String(process.env.GEMINI_API_KEY || '').trim();
-  const bodyKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
-  const apiKey = envKey || bodyKey;
+  const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+  if (!await authorized(body.token)) return fail(res, 401, "Vui lòng đăng nhập lại.");
 
   if (!/^[A-Za-z0-9_.-]{20,256}$/.test(apiKey)) {
-    return fail(res, 400, 'Chưa có Gemini API Key. Hãy thêm GEMINI_API_KEY trên Vercel hoặc dán key vào trang Admin.', { needKey: true });
+    return fail(res, 400, 'Nhập khóa Gemini trong trang quản trị để đọc ảnh.', { needKey: true });
   }
 
-  const urls = Array.isArray(body.imageUrls) ? body.imageUrls.filter(Boolean).slice(0, 4) : [];
-  const uploads = Array.isArray(body.imageBase64s) ? body.imageBase64s.slice(0, 4) : [];
+  const urls = Array.isArray(body.imageUrls) ? body.imageUrls.filter(Boolean) : [];
+  const uploads = Array.isArray(body.imageBase64s) ? body.imageBase64s : [];
+  if (urls.length + uploads.length > 4) return fail(res, 400, 'Tối đa 4 ảnh.');
   if (urls.length + uploads.length < 1) {
     return fail(res, 400, 'Hãy dán ít nhất 1 link Ảnh bìa Google Drive hoặc chọn ảnh từ máy.');
   }
@@ -204,12 +245,10 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
       lastStatus = rsp.status;
 
       if (rsp.status === 401 || rsp.status === 403) {
-        const errJson = await rsp.json().catch(() => ({}));
-        return fail(res, 400, 'Gemini Key không hợp lệ hoặc chưa bật quyền: ' + (errJson?.error?.message || rsp.status));
+        return fail(res, 400, 'Khóa Gemini không hợp lệ hoặc chưa có quyền.');
       }
       if (!rsp.ok) {
-        const errJson = await rsp.json().catch(() => ({}));
-        errors.push(`${model}(${rsp.status}): ${errJson?.error?.message || 'lỗi'}`);
+        errors.push(`${model} (${rsp.status})`);
         continue;
       }
 
@@ -239,7 +278,7 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
         }
       });
     } catch (e) {
-      errors.push(`${model}: ${e.message || String(e)}`);
+      errors.push(`${model}: không nhận được kết quả hợp lệ`);
     }
   }
 
