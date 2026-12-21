@@ -915,13 +915,13 @@
           </div>
 
           <details style="font-size:12px;color:var(--muted)">
-            <summary style="cursor:pointer;font-weight:700;color:var(--text)">🔑 Cài đặt Gemini API Key miễn phí <span id="ai-key-badge" style="color:var(--success)"></span></summary>
+            <summary style="cursor:pointer;font-weight:700;color:var(--text)">Khóa Gemini để đọc ảnh</summary>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input id="ai-gemini-key" type="password" class="input" style="flex:1;min-width:220px" placeholder="Dán Gemini API Key miễn phí (AIza...) vào đây..." oninput="saveGeminiKeyLocal(false)" />
-              <button type="button" class="btn btn-primary" onclick="saveGeminiKeyLocal(true)">💾 Lưu Key</button>
+              <input id="ai-gemini-key" type="password" autocomplete="off" class="input" style="flex:1;min-width:220px" placeholder="Nhập khóa Gemini cho lần dùng này" />
+
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-outline">Lấy Key miễn phí ↗</a>
             </div>
-            <div style="margin-top:5px;font-size:11px">💡 Khuyên dùng: Dán vào <strong>Vercel → Cài đặt → Biến môi trường → GEMINI_API_KEY</strong> để dùng vĩnh viễn trên mọi máy không bao giờ mất!</div>
+            <div style="margin-top:5px;font-size:11px">Khóa không được lưu sau khi tải lại trang. Không gửi ảnh có mật khẩu hoặc thông tin cá nhân.</div>
           </details>
         </div>
 
@@ -936,7 +936,7 @@
         </div>
 
         <div class="span-2">
-          <label class="field-label">Ghi chú thêm</label>
+          <label class="field-label">Ghi chú công khai (không nhập mật khẩu hoặc dữ liệu riêng tư)</label>
           <input id="f-note" class="input" placeholder="VD: Trắng thông tin, hỗ trợ đổi pass A-Z..." />
         </div>
 
@@ -1301,7 +1301,18 @@
       if (m1) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w1000`;
       const m2 = u.match(/drive\.google\.com\/(?:open|uc)\?.*[?&]?id=([a-zA-Z0-9_-]+)/);
       if (m2) return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w1000`;
-      return u;
+      return safeLink(u);
+    }
+    function safeLink(value, allowAnchor = false) {
+      const raw = String(value || "").trim();
+      if (allowAnchor && /^#[a-zA-Z0-9_-]+$/.test(raw)) return raw;
+      try {
+        const parsed = new URL(raw);
+        return parsed.protocol === "https:" && !parsed.username && !parsed.password ? parsed.href : "";
+      } catch { return ""; }
+    }
+    function jsArg(value) {
+      return esc(JSON.stringify(String(value == null ? "" : value)));
     }
     function esc(s) {
       return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1309,7 +1320,7 @@
     function testUrlInput(id) {
       const u = document.getElementById(id).value.trim();
       if (!u) return showToast("Ô này đang trống, hãy dán link trước!");
-      window.open(u, "_blank", "noopener");
+      if (safeLink(u)) window.open(safeLink(u), "_blank", "noopener");
     }
 
     function parseCSV(text) {
@@ -1334,9 +1345,10 @@
     }
 
     // ==================== AUTH & BOOT ====================
+    let adminToken = "";
     function boot() {
       applyTheme(localStorage.getItem("shop_theme_mode") || "auto");
-      loadGeminiKeyLocal();
+      clearGeminiKey();
       document.getElementById("login-shop-name").textContent = settings.SHOP_NAME;
       document.getElementById("dash-shop-name").textContent = "ADMIN — " + settings.SHOP_NAME;
       if (BASE_CFG.GOOGLE_SHEET_EDIT_URL) {
@@ -1346,7 +1358,7 @@
       if (isLiveApi) {
         document.getElementById("api-login-form").classList.remove("hidden");
         document.getElementById("draft-login-box").classList.add("hidden");
-        if (sessionStorage.getItem("nht_admin_pw")) openDashboard(true);
+        try { sessionStorage.removeItem("nht_admin_pw"); } catch {}
       } else {
         document.getElementById("api-login-form").classList.add("hidden");
         document.getElementById("draft-login-box").classList.remove("hidden");
@@ -1366,7 +1378,9 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Sai mật khẩu");
-        sessionStorage.setItem("nht_admin_pw", pw);
+        if (typeof data.token !== "string" || !/^[a-f0-9]{64}$/.test(data.token)) throw new Error("Phiên đăng nhập không hợp lệ");
+        adminToken = data.token;
+        document.getElementById("admin-password").value = "";
         openDashboard(true);
       } catch (err) {
         showToast("❌ " + err.message);
@@ -1393,19 +1407,22 @@
       loadData(false);
     }
 
-    function logout() {
-      sessionStorage.removeItem("nht_admin_pw");
+    async function logout() {
+      clearGeminiKey();
+      try { if (adminToken) await callApi({action:"logout"}); } catch {}
+      adminToken = "";
       location.reload();
     }
 
     // ==================== API & DATA ====================
     async function callApi(payload) {
-      const pw = sessionStorage.getItem("nht_admin_pw") || "";
+      if (!adminToken) throw new Error("Vui lòng đăng nhập lại");
       const res = await fetch(BASE_CFG.ADMIN_API_URL, {
         method: "POST",
-        body: JSON.stringify(Object.assign({ password: pw }, payload))
+        body: JSON.stringify(Object.assign({}, payload, { token: adminToken }))
       });
       const data = await res.json();
+      if (data.authRequired) { adminToken = ""; clearGeminiKey(); location.reload(); throw new Error("Phiên đã hết hạn"); }
       if (!data.ok) throw new Error(data.error || "Thao tác thất bại");
       return data;
     }
@@ -1512,7 +1529,7 @@
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
-      if (name === "form") loadGeminiKeyLocal();
+      if (name === "form") clearGeminiKey();
     }
 
     // ==================== TAB 1 & 2: ACCOUNTS ====================
@@ -1555,7 +1572,7 @@
         const av = isAvail(it.trang_thai);
         const imgSrc = normalizeImg(it.anh_bia_1);
         const thumb = imgSrc
-          ? `<img class="mini-thumb" src="${esc(imgSrc)}" onerror="this.outerHTML='<div class=mini-placeholder>${esc(it.ma_acc)}</div>'" />`
+          ? `<img class="mini-thumb" src="${esc(imgSrc)}" onerror="this.remove()" />`
           : `<div class="mini-placeholder font-display">${esc(it.ma_acc)}</div>`;
 
         return `
@@ -1567,16 +1584,16 @@
               <div style="font-size:11px;color:var(--muted);margin-top:2px">${it.rank ? "🏆 " + esc(it.rank) : ""}${it.ho_tro ? (it.rank ? " • " : "") + "💳 " + esc(it.ho_tro) : ""}</div>
             </td>
             <td style="font-weight:800;color:var(--primary);white-space:nowrap">${formatVND(parsePrice(it.gia))}</td>
-            <td style="white-space:nowrap">${it.so_anh || 80} ảnh</td>
+            <td style="white-space:nowrap">${parseInt(it.so_anh, 10) || 80} ảnh</td>
             <td><span class="status-pill ${av ? "st-ok" : "st-sold"}">${av ? "● Còn hàng" : "● Đã bán"}</span></td>
             <td>
               <div class="row-actions">
-                <button class="btn ${av ? "btn-outline" : "btn-success"}" onclick="toggleItemStatus('${esc(it.ma_acc)}')">
+                <button class="btn ${av ? "btn-outline" : "btn-success"}" onclick="toggleItemStatus(${jsArg(it.ma_acc)})">
                   ${av ? "Đã bán" : "Mở bán"}
                 </button>
-                <button class="btn btn-outline" onclick="editItem('${esc(it.ma_acc)}')" title="Sửa">✏️</button>
-                <button class="btn btn-outline" onclick="copyAccLink('${esc(it.ma_acc)}')" title="Copy link riêng">🔗</button>
-                <button class="btn btn-danger" onclick="deleteItem('${esc(it.ma_acc)}')" title="Xóa">🗑️</button>
+                <button class="btn btn-outline" onclick="editItem(${jsArg(it.ma_acc)})" title="Sửa">✏️</button>
+                <button class="btn btn-outline" onclick="copyAccLink(${jsArg(it.ma_acc)})" title="Copy link riêng">🔗</button>
+                <button class="btn btn-danger" onclick="deleteItem(${jsArg(it.ma_acc)})" title="Xóa">🗑️</button>
               </div>
             </td>
           </tr>
@@ -1676,25 +1693,15 @@
     }
 
     // ==================== AI VISION AUTO-SCAN ====================
-    function loadGeminiKeyLocal() {
-      const saved = localStorage.getItem("nht_gemini_api_key") || "";
+    function clearGeminiKey() {
+      try { localStorage.removeItem("nht_gemini_api_key"); } catch {}
       const el = document.getElementById("ai-gemini-key");
-      const badge = document.getElementById("ai-key-badge");
-      if (el && saved) el.value = saved;
-      if (badge) badge.textContent = saved ? "(✅ Đã lưu trên máy này)" : "";
+      if (el) el.value = "";
     }
-
-    function saveGeminiKeyLocal(showNotice = false) {
-      const val = (document.getElementById("ai-gemini-key")?.value || "").trim();
-      if (val) localStorage.setItem("nht_gemini_api_key", val);
-      else localStorage.removeItem("nht_gemini_api_key");
-      const badge = document.getElementById("ai-key-badge");
-      if (badge) badge.textContent = val ? "(✅ Đã lưu trên máy này)" : "";
-      if (showNotice) showToast(val ? "✅ Đã lưu Gemini API Key trên máy này!" : "Đã xóa Key lưu cục bộ.");
-    }
-
+    window.addEventListener("pagehide", () => { clearGeminiKey(); adminToken = ""; });
+    window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
     function getActiveGeminiKey() {
-      return (document.getElementById("ai-gemini-key")?.value || localStorage.getItem("nht_gemini_api_key") || "").trim();
+      return (document.getElementById("ai-gemini-key")?.value || "").trim();
     }
 
     function applyAiResult(res) {
@@ -1726,10 +1733,11 @@
 
       try {
         const apiKey = getActiveGeminiKey();
+        if (!adminToken || !apiKey) throw new Error("Đăng nhập và nhập khóa Gemini trước");
         const r = await fetch("/api/ai-scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageUrls: urls, apiKey })
+          body: JSON.stringify({ imageUrls: urls, apiKey, token: adminToken })
         });
         const data = await r.json();
         if (!data.ok) throw new Error(data.error || "AI không đọc được ảnh");
@@ -1777,10 +1785,11 @@
       try {
         const imageBase64s = await Promise.all(files.map(fileToCompressedBase64));
         const apiKey = getActiveGeminiKey();
+        if (!adminToken || !apiKey) throw new Error("Đăng nhập và nhập khóa Gemini trước");
         const r = await fetch("/api/ai-scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64s, apiKey })
+          body: JSON.stringify({ imageBase64s, apiKey, token: adminToken })
         });
         const data = await r.json();
         if (!data.ok) throw new Error(data.error || "AI không đọc được ảnh");
@@ -1804,7 +1813,7 @@
       document.getElementById("cancel-edit-btn").classList.add("hidden");
       document.getElementById("f-price-preview").textContent = "";
       parseSupportToControls("");
-      loadGeminiKeyLocal();
+      clearGeminiKey();
       renderImagePreviews();
       switchTab("form");
     }
@@ -1832,7 +1841,7 @@
       document.getElementById("cancel-edit-btn").classList.remove("hidden");
       updatePricePreview();
       parseSupportToControls(it.ho_tro || "");
-      loadGeminiKeyLocal();
+      clearGeminiKey();
       renderImagePreviews();
       switchTab("form");
     }
@@ -1964,9 +1973,9 @@
             <div class="row-actions">
               <button class="btn btn-outline" onclick="moveBannerOrder(${i}, -1)" ${i === 0 ? "disabled" : ""} title="Đẩy lên">⬆️</button>
               <button class="btn btn-outline" onclick="moveBannerOrder(${i}, 1)" ${i === list.length - 1 ? "disabled" : ""} title="Đẩy xuống">⬇️</button>
-              <button class="btn ${on ? "btn-outline" : "btn-success"}" onclick="toggleBannerActive('${esc(b.id)}')">${on ? "Ẩn" : "Hiện"}</button>
-              <button class="btn btn-outline" onclick="editBanner('${esc(b.id)}')" title="Sửa">✏️</button>
-              <button class="btn btn-danger" onclick="deleteBanner('${esc(b.id)}')" title="Xóa">🗑️</button>
+              <button class="btn ${on ? "btn-outline" : "btn-success"}" onclick="toggleBannerActive(${jsArg(b.id)})">${on ? "Ẩn" : "Hiện"}</button>
+              <button class="btn btn-outline" onclick="editBanner(${jsArg(b.id)})" title="Sửa">✏️</button>
+              <button class="btn btn-danger" onclick="deleteBanner(${jsArg(b.id)})" title="Xóa">🗑️</button>
             </div>
           </div>
         `;
@@ -2183,7 +2192,7 @@
     function openZaloBoxUrl(idx) {
       const u = (editingZaloBoxes[idx]?.url || "").trim();
       if (!u) return showToast("Ô link Box này đang trống!");
-      window.open(u, "_blank", "noopener");
+      if (safeLink(u)) window.open(safeLink(u), "_blank", "noopener");
     }
 
     function populateSettingsForm() {
