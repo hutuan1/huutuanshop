@@ -608,6 +608,104 @@
     .tp-indo { background: rgba(14, 165, 233, 0.16); color: #0ea5e9; }
     .tp-pass { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
 
+    /* Live Emerald Trust Card preview in Admin */
+    .trust-preview-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      padding: 18px 20px;
+      background:
+        radial-gradient(circle at 92% 10%, rgba(52, 211, 153, 0.28), transparent 46%),
+        linear-gradient(155deg, #053b2e 0%, #065f46 54%, #0d9468 100%);
+      border: 1px solid rgba(110, 231, 183, 0.38);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 480px;
+      box-shadow: 0 12px 26px rgba(6, 95, 70, 0.25);
+    }
+    .trust-preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .trust-preview-badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .trust-preview-ver {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ecfdf5;
+    }
+    .trust-preview-id {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .trust-preview-ava {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #fde68a, #facc15);
+      color: #064e3b;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+    .trust-preview-amount {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .trust-preview-phone {
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: rgba(3, 46, 36, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .trust-preview-bottom {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .trust-preview-qr {
+      width: 72px;
+      height: 72px;
+      border-radius: 11px;
+      background: #ffffff;
+      padding: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .trust-preview-qr img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 8px;
+      display: block;
+    }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -710,11 +808,12 @@
       </div>
     </section>
 
-    <!-- 5 Navigation Tabs -->
+    <!-- 6 Navigation Tabs -->
     <div class="tabs">
       <button id="t-list" class="tab-btn active" onclick="switchTab('list')">📦 Kho Acc</button>
       <button id="t-form" class="tab-btn" onclick="switchTab('form')">➕ Thêm / Sửa Acc</button>
       <button id="t-banners" class="tab-btn" onclick="switchTab('banners')">🖼️ Quản lý Banner</button>
+      <button id="t-trust" class="tab-btn" onclick="switchTab('trust')">🛡️ Cọc Uy Tín</button>
       <button id="t-settings" class="tab-btn" onclick="switchTab('settings')">⚙️ Cài đặt Shop &amp; Link Box</button>
       <button id="t-tools" class="tab-btn" onclick="switchTab('tools')">📣 Bài đăng FB &amp; Xuất File</button>
     </div>
@@ -1017,6 +1116,116 @@
       </div>
     </section>
 
+    <!-- ==================== TAB 3b: TRUST DEPOSITS (CỌC UY TÍN) ==================== -->
+    <section id="pane-trust" class="card panel hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:16px;font-weight:800">🛡️ Quản lý Các Nơi Cọc Bảo Hiểm / Check Uy Tín</h2>
+          <p style="font-size:12px;color:var(--muted)">
+            Thêm các link bài cọc bảo hiểm (Checkscam, Admin GDTG, Group uy tín...) để khách bấm vào đối chiếu đúng chính chủ ngay trên shop.
+          </p>
+        </div>
+        <button class="btn btn-primary" onclick="startNewTrustDeposit()">+ Thêm nơi cọc uy tín</button>
+      </div>
+
+      <!-- Tiêu đề & dòng mô tả đầu mục Uy tín (chỉnh sửa trực tiếp) -->
+      <div style="margin-bottom:16px;padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:grid;gap:10px">
+        <div>
+          <label class="field-label">Tiêu đề đầu mục Cọc Uy Tín (hiển thị chữ lớn trên Banner)</label>
+          <input id="td-section-title" class="input" maxlength="160" placeholder="VD: THẺ UY TÍN CHECK TRƯỚC KHI GIAO DỊCH — TỔNG CỌC 15M" />
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <div style="flex:1;min-width:240px">
+            <label class="field-label">Dòng mô tả nhỏ dưới tiêu đề</label>
+            <input id="td-section-sub" class="input" maxlength="300" placeholder="VD: Bấm trực tiếp vào thẻ bảo hiểm bên dưới để kiểm tra ký quỹ chính chủ trước khi giao dịch." />
+          </div>
+          <button type="button" class="btn btn-primary" onclick="saveTrustSubtitle()">💾 Lưu tiêu đề &amp; mô tả</button>
+        </div>
+      </div>
+
+      <!-- Danh sách các nơi đã cọc -->
+      <div id="trust-deposit-list" class="banner-list"></div>
+
+      <!-- Form thêm / sửa nơi cọc uy tín -->
+      <div style="border-top:1px solid var(--border);padding-top:18px;margin-top:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <h3 id="td-form-title" style="font-size:15px;font-weight:800">➕ Thêm nơi cọc uy tín mới</h3>
+          <button id="td-cancel-btn" class="btn btn-outline hidden" onclick="startNewTrustDeposit()">Hủy sửa</button>
+        </div>
+
+        <form id="trust-deposit-form" onsubmit="handleSaveTrustDeposit(event)" class="form-grid">
+          <div>
+            <label class="field-label">Tên chủ thẻ / Nơi cọc uy tín *</label>
+            <input id="td-name" class="input" required maxlength="120" placeholder="VD: Ng Hữu Tuấn / Quỹ Checkscam.vn" oninput="renderTrustLivePreview()" />
+          </div>
+          <div>
+            <label class="field-label">Dòng phụ dưới tên (tùy chọn)</label>
+            <input id="td-subtitle" class="input" maxlength="120" placeholder="VD: Admin ký quỹ từ 12/2025" oninput="renderTrustLivePreview()" />
+          </div>
+
+          <div>
+            <label class="field-label">Mức ký quỹ / Số tiền bảo hiểm</label>
+            <input id="td-amount" class="input" maxlength="80" placeholder="VD: ĐANG KÝ QUỸ 5.000.000đ" oninput="renderTrustLivePreview()" />
+          </div>
+          <div>
+            <label class="field-label">Số điện thoại chính chủ trên thẻ (tùy chọn)</label>
+            <input id="td-phone" class="input" maxlength="40" placeholder="VD: 0382092634" oninput="renderTrustLivePreview()" />
+          </div>
+
+          <div class="span-2">
+            <label class="field-label">Nhãn đỉnh thẻ (Badge)</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <input id="td-badge" class="input" style="max-width:260px" maxlength="60" placeholder="VD: GDTG.VN • THẺ UY TÍN" value="GDTG.VN • THẺ UY TÍN" oninput="renderTrustLivePreview()" />
+              <button type="button" class="mini-chip" onclick="setTrustBadge('GDTG.VN • THẺ UY TÍN')">🛡️ GDTG.VN</button>
+              <button type="button" class="mini-chip" onclick="setTrustBadge('Checkscam • Quỹ Bảo Hiểm')">✅ Checkscam</button>
+              <button type="button" class="mini-chip" onclick="setTrustBadge('Admin GDTG')">🤝 Admin GDTG</button>
+              <button type="button" class="mini-chip" onclick="setTrustBadge('Group Uy Tín')">👥 Group Uy Tín</button>
+              <button type="button" class="mini-chip" onclick="setTrustBadge('Feedback Khách')">⭐ Feedback Khách</button>
+            </div>
+          </div>
+
+          <div class="span-2">
+            <label class="field-label">Link bài check uy tín / hồ sơ bảo hiểm (bắt buộc https://) *</label>
+            <div style="display:flex;gap:8px">
+              <input id="td-url" class="input" required maxlength="2048" placeholder="https://gdtg.vn/ng-huu-tuan hoặc https://checkscam.vn/..." oninput="renderTrustLivePreview()" />
+              <button type="button" class="btn btn-outline" onclick="testUrlInput('td-url')">Mở thử ↗</button>
+            </div>
+          </div>
+
+          <div class="span-2">
+            <label class="field-label">Link ảnh Thẻ Uy Tín / Mã QR (tùy chọn — link Google Drive hoặc https://)</label>
+            <div style="display:flex;gap:8px">
+              <input id="td-image" class="input" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view (bỏ trống vẫn hiển thị thẻ xanh ngọc rất đẹp)" oninput="renderTrustLivePreview()" />
+              <button type="button" class="btn btn-outline" onclick="testUrlInput('td-image')">Mở thử ↗</button>
+            </div>
+          </div>
+
+          <div class="span-2">
+            <label class="field-label">Ghi chú xác minh (giúp khách đối chiếu nhanh đúng chính chủ)</label>
+            <input id="td-note" class="input" maxlength="240" placeholder="VD: Thẻ chỉ thật khi bấm kiểm tra ra đúng trang gdtg.vn/ng-huu-tuan." oninput="renderTrustLivePreview()" />
+          </div>
+
+          <div class="span-2">
+            <label class="field-label">Xem trước Thẻ Uy Tín thực tế trên trang Shop:</label>
+            <div id="td-live-preview"></div>
+          </div>
+
+          <div class="span-2">
+            <label class="switch-row">
+              <input id="td-active" type="checkbox" checked />
+              Hiển thị thẻ uy tín này trên trang shop ngay
+            </label>
+          </div>
+
+          <div class="span-2" style="display:flex;gap:10px;flex-wrap:wrap">
+            <button id="td-save-btn" type="submit" class="btn btn-primary" style="flex:1;min-width:200px;padding:11px">
+              💾 Lưu nơi cọc uy tín lên Web
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <!-- ==================== TAB 4: SHOP SETTINGS & LINKS ==================== -->
     <section id="pane-settings" class="card panel hidden">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap">
@@ -1225,6 +1434,9 @@
       ANNOUNCEMENT_ENABLED: true,
       ANNOUNCEMENT_TEXT: "",
       TRUST_ITEMS: ["Giao dịch trực tiếp 1–1", "Full 60–80 ảnh thật không che", "Hỗ trợ đổi pass bảo mật A–Z"],
+      TRUST_DEPOSIT_TITLE: "THẺ UY TÍN CHECK TRƯỚC KHI GIAO DỊCH — TỔNG CỌC 15M",
+      TRUST_DEPOSIT_SUBTITLE: "Khách hàng bấm trực tiếp vào từng nơi bên dưới để kiểm tra bài cọc uy tín & xác minh đúng chính chủ trước khi giao dịch.",
+      TRUST_DEPOSITS: [],
       BANNERS: [],
       GOOGLE_SHEET_CSV_URL: "",
       ADMIN_API_URL: "",
@@ -1260,6 +1472,7 @@
     let items = [];
     let editingCode = null;
     let editingBannerId = null;
+    let editingTrustId = null;
     let isLiveApi = Boolean(BASE_CFG.ADMIN_API_URL && BASE_CFG.ADMIN_API_URL.trim());
 
     // ==================== THEME ====================
@@ -1491,6 +1704,9 @@
         ANNOUNCEMENT_ENABLED: Boolean(settings.ANNOUNCEMENT_ENABLED),
         ANNOUNCEMENT_TEXT: settings.ANNOUNCEMENT_TEXT,
         TRUST_ITEMS: settings.TRUST_ITEMS || [],
+        TRUST_DEPOSIT_TITLE: settings.TRUST_DEPOSIT_TITLE || "",
+        TRUST_DEPOSIT_SUBTITLE: settings.TRUST_DEPOSIT_SUBTITLE || "",
+        TRUST_DEPOSITS: settings.TRUST_DEPOSITS || [],
         BANNERS: settings.BANNERS || [],
         FOOTER_NOTE: settings.FOOTER_NOTE
       };
@@ -1509,6 +1725,7 @@
       updateStats();
       renderTable();
       renderBannerList();
+      renderTrustDepositList();
       populateSettingsForm();
       generateFbTemplates();
     }
@@ -1524,11 +1741,12 @@
     }
 
     function switchTab(name) {
-      ["list", "form", "banners", "settings", "tools"].forEach(t => {
+      ["list", "form", "banners", "trust", "settings", "tools"].forEach(t => {
         document.getElementById("pane-" + t).classList.toggle("hidden", t !== name);
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
+      if (name === "trust") renderTrustLivePreview();
       if (name === "form") clearGeminiKey();
     }
 
@@ -2092,6 +2310,253 @@
       } catch (err) { showToast("❌ " + err.message); }
     }
 
+    // ==================== TAB 3b: TRUST DEPOSITS (CỌC UY TÍN) ====================
+    function trustInitials(name) {
+      const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return "UT";
+      if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+      return (words[words.length - 2][0] + words[words.length - 1][0]).toUpperCase();
+    }
+
+    function shortTrustUrl(url) {
+      try {
+        const u = new URL(url);
+        const path = u.pathname.replace(/\/+$/, "");
+        return u.hostname.replace(/^www\./i, "") + (path && path !== "/" ? path : "");
+      } catch {
+        return url;
+      }
+    }
+
+    function setTrustBadge(val) {
+      document.getElementById("td-badge").value = val;
+      renderTrustLivePreview();
+    }
+
+    function renderTrustLivePreview() {
+      const box = document.getElementById("td-live-preview");
+      if (!box) return;
+      const name = document.getElementById("td-name").value.trim() || "Ng Hữu Tuấn";
+      const subtitle = document.getElementById("td-subtitle").value.trim();
+      const amount = document.getElementById("td-amount").value.trim();
+      const phone = document.getElementById("td-phone").value.trim();
+      const badge = document.getElementById("td-badge").value.trim() || "GDTG.VN • THẺ UY TÍN";
+      const note = document.getElementById("td-note").value.trim();
+      const rawUrl = document.getElementById("td-url").value.trim();
+      const safeUrl = safeLink(rawUrl);
+      const imgUrl = normalizeImg(document.getElementById("td-image").value.trim());
+
+      box.innerHTML = `
+        <div class="trust-preview-card">
+          <div class="trust-preview-top">
+            <span class="trust-preview-badge">🛡️ ${esc(badge)}</span>
+            <span class="trust-preview-ver">✓ ĐÃ XÁC MINH</span>
+          </div>
+          <div class="trust-preview-id">
+            <div class="trust-preview-ava font-display">${esc(trustInitials(name))}</div>
+            <div style="min-width:0">
+              <div class="font-display" style="font-size:18px;font-weight:800;line-height:1.2">${esc(name)}</div>
+              ${subtitle ? `<div style="font-size:12px;color:rgba(236,253,245,0.85);margin-top:2px">${esc(subtitle)}</div>` : ""}
+            </div>
+          </div>
+          ${amount ? `<div class="trust-preview-amount">🛡️ ${esc(amount)}</div>` : ""}
+          ${phone ? `
+            <div class="trust-preview-phone">
+              <div style="font-size:10px;color:rgba(209,250,229,0.82);font-weight:700">Số điện thoại chính chủ</div>
+              <div class="font-display" style="font-size:15px;font-weight:800;margin-top:1px">${esc(phone)}</div>
+            </div>
+          ` : ""}
+          <div class="trust-preview-bottom">
+            ${imgUrl ? `<div class="trust-preview-qr"><img src="${esc(imgUrl)}" alt="QR" onerror="this.parentElement.remove()" /></div>` : ""}
+            <div style="flex:1;min-width:160px">
+              <div style="font-size:12px;font-weight:800;color:#6ee7b7;word-break:break-all">${esc(safeUrl ? shortTrustUrl(safeUrl) : "Nhập link https:// ở trên...")}</div>
+              ${note ? `<div style="font-size:11px;color:rgba(236,253,245,0.86);margin-top:3px;line-height:1.45">${esc(note)}</div>` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTrustDepositList() {
+      const titleInput = document.getElementById("td-section-title");
+      if (titleInput) titleInput.value = settings.TRUST_DEPOSIT_TITLE || "";
+      const subInput = document.getElementById("td-section-sub");
+      if (subInput) subInput.value = settings.TRUST_DEPOSIT_SUBTITLE || "";
+
+      const box = document.getElementById("trust-deposit-list");
+      const list = Array.isArray(settings.TRUST_DEPOSITS) ? settings.TRUST_DEPOSITS : [];
+      if (!list.length) {
+        box.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;background:var(--surface-2);border-radius:12px">Chưa có nơi cọc uy tín nào. Hãy thêm link bài cọc bảo hiểm (GDTG.VN, Checkscam, Admin GDTG, Group uy tín...) ở khung bên dưới để khách bấm check ngay trên shop!</div>`;
+        renderTrustLivePreview();
+        return;
+      }
+
+      box.innerHTML = list.map((d, i) => {
+        const on = d.active !== false;
+        const safeUrl = safeLink(d.url);
+        const safeImg = normalizeImg(d.image);
+        return `
+          <div class="banner-item" style="grid-template-columns:1fr auto">
+            <div style="min-width:0;display:flex;gap:12px;align-items:flex-start">
+              ${safeImg ? `<img src="${esc(safeImg)}" alt="QR" style="width:54px;height:54px;border-radius:10px;object-fit:cover;border:1px solid var(--border);flex-shrink:0" onerror="this.remove()" />` : ""}
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="status-pill ${on ? "st-ok" : "st-sold"}">${on ? "● Đang hiện" : "● Đang ẩn"}</span>
+                  <span class="mini-chip" style="cursor:default">🛡️ ${esc(d.badge || "GDTG.VN • THẺ UY TÍN")}</span>
+                  ${d.amount ? `<span style="font-size:12px;font-weight:800;color:var(--success)">${esc(d.amount)}</span>` : ""}
+                </div>
+                <div style="font-size:14px;font-weight:800;margin-top:6px">
+                  ${esc(d.name || "Nơi cọc uy tín")}
+                  ${d.subtitle ? `<span style="font-size:12px;font-weight:600;color:var(--muted)"> • ${esc(d.subtitle)}</span>` : ""}
+                </div>
+                ${d.phone ? `<div style="font-size:12px;font-weight:700;color:var(--info);margin-top:2px">📞 SĐT: ${esc(d.phone)}</div>` : ""}
+                ${d.note ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(d.note)}</div>` : ""}
+                <div style="font-size:11px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                  🔗 ${esc(safeUrl || "Link không hợp lệ (cần https://)")}
+                </div>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn-outline" onclick="moveTrustOrder(${i}, -1)" ${i === 0 ? "disabled" : ""} title="Đẩy lên">⬆️</button>
+              <button type="button" class="btn btn-outline" onclick="moveTrustOrder(${i}, 1)" ${i === list.length - 1 ? "disabled" : ""} title="Đẩy xuống">⬇️</button>
+              ${safeUrl ? `<button type="button" class="btn btn-outline" onclick="openTrustUrl(${jsArg(safeUrl)})" title="Mở thử link">↗</button>` : ""}
+              <button type="button" class="btn ${on ? "btn-outline" : "btn-success"}" onclick="toggleTrustActive(${jsArg(d.id)})">${on ? "Ẩn" : "Hiện"}</button>
+              <button type="button" class="btn btn-outline" onclick="editTrustDeposit(${jsArg(d.id)})" title="Sửa">✏️</button>
+              <button type="button" class="btn btn-danger" onclick="deleteTrustDeposit(${jsArg(d.id)})" title="Xóa">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      renderTrustLivePreview();
+    }
+
+    function openTrustUrl(url) {
+      const safe = safeLink(url);
+      if (safe) window.open(safe, "_blank", "noopener,noreferrer");
+    }
+
+    function startNewTrustDeposit() {
+      editingTrustId = null;
+      document.getElementById("trust-deposit-form").reset();
+      document.getElementById("td-badge").value = "GDTG.VN • THẺ UY TÍN";
+      document.getElementById("td-active").checked = true;
+      document.getElementById("td-form-title").textContent = "➕ Thêm nơi cọc uy tín mới";
+      document.getElementById("td-cancel-btn").classList.add("hidden");
+      renderTrustLivePreview();
+    }
+
+    function editTrustDeposit(id) {
+      const d = (settings.TRUST_DEPOSITS || []).find(x => x.id === id);
+      if (!d) return;
+      editingTrustId = id;
+      document.getElementById("td-name").value = d.name || "";
+      document.getElementById("td-subtitle").value = d.subtitle || "";
+      document.getElementById("td-amount").value = d.amount || "";
+      document.getElementById("td-phone").value = d.phone || "";
+      document.getElementById("td-badge").value = d.badge || "GDTG.VN • THẺ UY TÍN";
+      document.getElementById("td-url").value = d.url || "";
+      document.getElementById("td-image").value = d.image || "";
+      document.getElementById("td-note").value = d.note || "";
+      document.getElementById("td-active").checked = d.active !== false;
+      document.getElementById("td-form-title").textContent = "✏️ Đang sửa thẻ cọc uy tín";
+      document.getElementById("td-cancel-btn").classList.remove("hidden");
+      renderTrustLivePreview();
+      document.getElementById("trust-deposit-form").scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function saveTrustSubtitle() {
+      const titleEl = document.getElementById("td-section-title");
+      if (titleEl) settings.TRUST_DEPOSIT_TITLE = titleEl.value.trim().slice(0, 160);
+      settings.TRUST_DEPOSIT_SUBTITLE = document.getElementById("td-section-sub").value.trim().slice(0, 300);
+      try {
+        await persistSettings("✅ Đã lưu tiêu đề & mô tả mục Cọc Uy Tín!");
+      } catch (err) {
+        showToast("❌ " + err.message);
+      }
+    }
+
+    async function handleSaveTrustDeposit(e) {
+      e.preventDefault();
+      const name = document.getElementById("td-name").value.trim().slice(0, 120);
+      const rawUrl = document.getElementById("td-url").value.trim();
+      const safeUrl = safeLink(rawUrl);
+      const rawImage = document.getElementById("td-image").value.trim();
+      const safeImage = rawImage ? safeLink(rawImage) : "";
+
+      if (!name) return showToast("⚠️ Hãy nhập tên nơi cọc uy tín!");
+      if (!safeUrl) return showToast("⚠️ Link check uy tín phải bắt đầu bằng https:// hợp lệ!");
+      if (rawImage && !safeImage) return showToast("⚠️ Link ảnh QR / thẻ uy tín phải bắt đầu bằng https:// hợp lệ!");
+
+      const entry = {
+        id: editingTrustId || ("td_" + Date.now()),
+        name,
+        subtitle: document.getElementById("td-subtitle").value.trim().slice(0, 120),
+        amount: document.getElementById("td-amount").value.trim().slice(0, 80),
+        phone: document.getElementById("td-phone").value.trim().slice(0, 40),
+        badge: document.getElementById("td-badge").value.trim().slice(0, 60) || "GDTG.VN • THẺ UY TÍN",
+        note: document.getElementById("td-note").value.trim().slice(0, 240),
+        url: safeUrl,
+        image: safeImage,
+        active: document.getElementById("td-active").checked
+      };
+
+      if (!Array.isArray(settings.TRUST_DEPOSITS)) settings.TRUST_DEPOSITS = [];
+      if (!editingTrustId && settings.TRUST_DEPOSITS.length >= 20) {
+        return showToast("⚠️ Tối đa 20 mục cọc uy tín.");
+      }
+
+      if (editingTrustId) {
+        const idx = settings.TRUST_DEPOSITS.findIndex(x => x.id === editingTrustId);
+        if (idx !== -1) settings.TRUST_DEPOSITS[idx] = entry;
+      } else {
+        settings.TRUST_DEPOSITS.push(entry);
+      }
+
+      const titleEl = document.getElementById("td-section-title");
+      if (titleEl) settings.TRUST_DEPOSIT_TITLE = titleEl.value.trim().slice(0, 160);
+      settings.TRUST_DEPOSIT_SUBTITLE = document.getElementById("td-section-sub").value.trim().slice(0, 300);
+
+      const btn = document.getElementById("td-save-btn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang lưu...";
+      try {
+        await persistSettings("✅ Đã lưu thẻ cọc uy tín lên trang shop!");
+        startNewTrustDeposit();
+      } catch (err) {
+        showToast("❌ " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Lưu nơi cọc uy tín lên Web";
+      }
+    }
+
+    async function toggleTrustActive(id) {
+      const d = (settings.TRUST_DEPOSITS || []).find(x => x.id === id);
+      if (!d) return;
+      d.active = d.active === false ? true : false;
+      try {
+        await persistSettings(d.active ? "👁️ Đã bật hiển thị mục cọc uy tín" : "🙈 Đã tạm ẩn mục cọc uy tín");
+      } catch (err) { showToast("❌ " + err.message); }
+    }
+
+    async function moveTrustOrder(idx, dir) {
+      const list = settings.TRUST_DEPOSITS || [];
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      try {
+        await persistSettings("✅ Đã đổi thứ tự hiển thị!");
+      } catch (err) { showToast("❌ " + err.message); }
+    }
+
+    async function deleteTrustDeposit(id) {
+      if (!confirm("Xóa nơi cọc uy tín này?")) return;
+      settings.TRUST_DEPOSITS = (settings.TRUST_DEPOSITS || []).filter(x => x.id !== id);
+      try {
+        await persistSettings("🗑️ Đã xóa nơi cọc uy tín!");
+      } catch (err) { showToast("❌ " + err.message); }
+    }
+
     // ==================== TAB 4: SHOP SETTINGS & LOGO PICKER ====================
     let selectedLogoStyle = settings.LOGO_STYLE || "fire-shield";
 
@@ -2303,6 +2768,9 @@
         ANNOUNCEMENT_ENABLED: Boolean(settings.ANNOUNCEMENT_ENABLED),
         ANNOUNCEMENT_TEXT: settings.ANNOUNCEMENT_TEXT,
         TRUST_ITEMS: settings.TRUST_ITEMS || [],
+        TRUST_DEPOSIT_TITLE: settings.TRUST_DEPOSIT_TITLE || "",
+        TRUST_DEPOSIT_SUBTITLE: settings.TRUST_DEPOSIT_SUBTITLE || "",
+        TRUST_DEPOSITS: settings.TRUST_DEPOSITS || [],
         BANNERS: settings.BANNERS || [],
         FOOTER_NOTE: settings.FOOTER_NOTE
       });

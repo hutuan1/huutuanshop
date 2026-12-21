@@ -104,13 +104,48 @@ function doGet(e) {
   });
 }
 
-const PUBLIC_SETTINGS_KEYS = ["SHOP_NAME","LOGO_STYLE","LOGO_IMAGE_URL","SHOP_SUBTITLE","ONLINE_TEXT","HERO_BADGE","HERO_HEADING_1","HERO_HEADING_2","ZALO_PHONE","ZALO_GROUP_URL","ZALO_BOXES","TELEGRAM_URL","FACEBOOK_URL","TIKTOK_URL","ANNOUNCEMENT_ENABLED","ANNOUNCEMENT_TEXT","TRUST_ITEMS","BANNERS","FOOTER_NOTE"];
+const PUBLIC_SETTINGS_KEYS = ["SHOP_NAME","LOGO_STYLE","LOGO_IMAGE_URL","SHOP_SUBTITLE","ONLINE_TEXT","HERO_BADGE","HERO_HEADING_1","HERO_HEADING_2","ZALO_PHONE","ZALO_GROUP_URL","ZALO_BOXES","TELEGRAM_URL","FACEBOOK_URL","TIKTOK_URL","ANNOUNCEMENT_ENABLED","ANNOUNCEMENT_TEXT","TRUST_ITEMS","TRUST_DEPOSIT_TITLE","TRUST_DEPOSIT_SUBTITLE","TRUST_DEPOSITS","BANNERS","FOOTER_NOTE"];
+
+function safeHttpsUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 2048) return "";
+  return /^https:\/\/[^\s]+$/i.test(raw) && !/^https:\/\/[^/?#]*@/i.test(raw) ? raw : "";
+}
+
+function sanitizeTrustDeposits(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 20).map((item, idx) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const str = (k, max) => String(item[k] || "").trim().slice(0, max);
+    const url = safeHttpsUrl(item.url);
+    const image = safeHttpsUrl(item.image);
+    const name = str("name", 120);
+    if (!name && !url) return null;
+    return {
+      id: str("id", 48) || ("td_" + (idx + 1)),
+      name,
+      subtitle: str("subtitle", 120),
+      amount: str("amount", 80),
+      badge: str("badge", 60),
+      phone: str("phone", 40),
+      note: str("note", 240),
+      url,
+      image,
+      active: item.active !== false
+    };
+  }).filter(Boolean);
+}
 
 function publicSettings(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out = {};
   PUBLIC_SETTINGS_KEYS.forEach(k => {
-    if (Object.prototype.hasOwnProperty.call(value,k)) out[k] = value[k];
+    if (Object.prototype.hasOwnProperty.call(value,k)) {
+      if (k === "TRUST_DEPOSITS") out[k] = sanitizeTrustDeposits(value[k]);
+      else if (k === "TRUST_DEPOSIT_TITLE") out[k] = String(value[k] || "").trim().slice(0, 160);
+      else if (k === "TRUST_DEPOSIT_SUBTITLE") out[k] = String(value[k] || "").trim().slice(0, 300);
+      else out[k] = value[k];
+    }
   });
   return out;
 }

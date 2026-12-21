@@ -41,6 +41,24 @@ window.SHOP_CONFIG = {
     "Hỗ trợ đổi pass bảo mật A–Z"
   ],
 
+  // 4b. Danh sách các nơi shop đã cọc bảo hiểm / check uy tín (quản lý trực tiếp trong admin.html -> Tab Cọc Uy Tín)
+  TRUST_DEPOSIT_TITLE: "THẺ UY TÍN CHECK TRƯỚC KHI GIAO DỊCH — TỔNG CỌC 15M",
+  TRUST_DEPOSIT_SUBTITLE: "Bấm trực tiếp vào thẻ bảo hiểm bên dưới để kiểm tra ký quỹ chính chủ trước khi giao dịch.",
+  TRUST_DEPOSITS: [
+    {
+      id: "gdtg_default",
+      name: "Ng Hữu Tuấn",
+      subtitle: "Admin ký quỹ từ 12/2025",
+      badge: "GDTG.VN • THẺ UY TÍN",
+      amount: "ĐANG KÝ QUỸ 5.000.000đ",
+      phone: "0382092634",
+      note: "Thẻ chỉ thật khi bấm kiểm tra ra đúng trang gdtg.vn/ng-huu-tuan.",
+      url: "https://gdtg.vn/ng-huu-tuan",
+      image: "",
+      active: true
+    }
+  ],
+
   // 5. Danh sách Banner quảng cáo (thêm/sửa/xóa dễ dàng trong admin.html)
   // image: có thể dán link ảnh Google Drive hoặc để trống để dùng nền Esports tự động
   BANNERS: [
