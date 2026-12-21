@@ -16,7 +16,7 @@ Bộ file trong thư mục này đã cài sẵn cho **Nguyễn Hữu Tuấn Shop
 1. Vào [sheets.google.com](https://sheets.google.com) → tạo **Bảng tính trống**.
 2. Chọn **Tệp → Nhập → Tải lên** → chọn file `mau-google-sheets.csv` → bấm **Nhập dữ liệu**.
 3. Chọn **Tệp → Chia sẻ → Công bố lên web** → chọn trang tính hiện tại và định dạng **Giá trị được phân tách bằng dấu phẩy (.csv)** → bấm **Công bố** → copy đường link đuôi `output=csv`.
-4. Dán link đó vào dòng `GOOGLE_SHEET_CSV_URL` trong file `config.js`.
+4. Dán link đó vào dòng `GOOGLE_SHEET_CSV_URL` trong file `config.js`. Bảng kho và cột `ghi_chu` là nội dung công khai; không nhập mật khẩu, dữ liệu khách hàng hay thông tin riêng tư. Thêm hai cột N/O `loai_acc` và `ho_tro` ngay sau `ghi_chu` nếu dùng file mẫu cũ. Không đổi các cột đang có.
 
 ---
 
@@ -29,7 +29,7 @@ Bộ file trong thư mục này đã cài sẵn cho **Nguyễn Hữu Tuấn Shop
    - Thực thi với tư cách: **Tôi (Me)**
    - Ai có quyền truy cập: **Bất kỳ ai (Anyone)**
 5. Bấm **Triển khai** → cấp quyền → copy link Web App (đuôi `/exec`).
-6. Dán link đó vào dòng `ADMIN_API_URL` trong file `config.js`.
+6. Dán link đó vào dòng `ADMIN_API_URL` trong file `config.js` và URL cố định `ADMIN_URL` trong `api/ai-scan.js` nếu đổi dự án Apps Script. Phiên quản trị hết hạn sau 30 phút và không lưu mật khẩu trong trình duyệt. Khi mở lại trang, đăng nhập lại. Khóa Gemini chỉ nhập tạm thời vào trang admin; không đặt khóa dùng chung trong Vercel, không đưa khóa vào mã. Chỉ gửi ảnh mẫu hoặc ảnh đã che thông tin riêng tư.
 
 ---
 
