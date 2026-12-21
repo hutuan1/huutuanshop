@@ -1684,7 +1684,7 @@
 
     function saveDraftLocal() { localStorage.setItem(DRAFT_KEY, JSON.stringify(items)); }
 
-    async function persistSettings(successMsg) {
+    async function persistSettings(successMsg, trustOnly = false) {
       // Luôn lưu vào localStorage để mở index.html trên cùng máy thấy ngay tức thì
       const cleanSettings = {
         SHOP_NAME: settings.SHOP_NAME,
@@ -1713,7 +1713,25 @@
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(cleanSettings));
 
       if (isLiveApi) {
-        await callApi({ action: "saveSettings", settings: cleanSettings });
+        if (trustOnly) {
+          const trust = { TRUST_DEPOSIT_TITLE: cleanSettings.TRUST_DEPOSIT_TITLE,
+            TRUST_DEPOSIT_SUBTITLE: cleanSettings.TRUST_DEPOSIT_SUBTITLE,
+            TRUST_DEPOSITS: cleanSettings.TRUST_DEPOSITS };
+          await callApi({ action: "saveTrustDeposits", settings: trust });
+          const sep = BASE_CFG.ADMIN_API_URL.includes("?") ? "&" : "?";
+          const response = await fetch(`${BASE_CFG.ADMIN_API_URL}${sep}action=settings&_t=${Date.now()}`, {cache:"no-store"});
+          const saved = await response.json();
+          const list = saved && saved.ok && saved.settings && saved.settings.TRUST_DEPOSITS;
+          const expected = trust.TRUST_DEPOSITS;
+          const fields = ["id","name","subtitle","amount","badge","phone","note","url","image"];
+          const normalize = item => JSON.stringify([item.active !== false, ...fields.map(k => String(item[k] || "").trim())]);
+          if (!Array.isArray(list) || list.length !== expected.length || list.some((v,i) => normalize(v) !== normalize(expected[i])) ||
+              saved.settings.TRUST_DEPOSIT_TITLE !== trust.TRUST_DEPOSIT_TITLE || saved.settings.TRUST_DEPOSIT_SUBTITLE !== trust.TRUST_DEPOSIT_SUBTITLE) {
+            throw new Error("Máy chủ chưa đồng bộ thẻ uy tín. Bản nháp trên máy vẫn được giữ.");
+          }
+        } else {
+          await callApi({ action: "saveSettings", settings: cleanSettings });
+        }
       }
       refreshAll();
       showToast(successMsg || "✅ Đã lưu cài đặt Web!");
@@ -2469,7 +2487,7 @@
       if (titleEl) settings.TRUST_DEPOSIT_TITLE = titleEl.value.trim().slice(0, 160);
       settings.TRUST_DEPOSIT_SUBTITLE = document.getElementById("td-section-sub").value.trim().slice(0, 300);
       try {
-        await persistSettings("✅ Đã lưu tiêu đề & mô tả mục Cọc Uy Tín!");
+        await persistSettings("✅ Đã lưu tiêu đề & mô tả mục Cọc Uy Tín!", true);
       } catch (err) {
         showToast("❌ " + err.message);
       }
@@ -2520,7 +2538,7 @@
       btn.disabled = true;
       btn.textContent = "⏳ Đang lưu...";
       try {
-        await persistSettings("✅ Đã lưu thẻ cọc uy tín lên trang shop!");
+        await persistSettings("✅ Đã lưu thẻ cọc uy tín lên trang shop!", true);
         startNewTrustDeposit();
       } catch (err) {
         showToast("❌ " + err.message);
@@ -2535,7 +2553,7 @@
       if (!d) return;
       d.active = d.active === false ? true : false;
       try {
-        await persistSettings(d.active ? "👁️ Đã bật hiển thị mục cọc uy tín" : "🙈 Đã tạm ẩn mục cọc uy tín");
+        await persistSettings(d.active ? "👁️ Đã bật hiển thị mục cọc uy tín" : "🙈 Đã tạm ẩn mục cọc uy tín", true);
       } catch (err) { showToast("❌ " + err.message); }
     }
 
@@ -2545,7 +2563,7 @@
       if (target < 0 || target >= list.length) return;
       [list[idx], list[target]] = [list[target], list[idx]];
       try {
-        await persistSettings("✅ Đã đổi thứ tự hiển thị!");
+        await persistSettings("✅ Đã đổi thứ tự hiển thị!", true);
       } catch (err) { showToast("❌ " + err.message); }
     }
 
@@ -2553,7 +2571,7 @@
       if (!confirm("Xóa nơi cọc uy tín này?")) return;
       settings.TRUST_DEPOSITS = (settings.TRUST_DEPOSITS || []).filter(x => x.id !== id);
       try {
-        await persistSettings("🗑️ Đã xóa nơi cọc uy tín!");
+        await persistSettings("🗑️ Đã xóa nơi cọc uy tín!", true);
       } catch (err) { showToast("❌ " + err.message); }
     }
 
