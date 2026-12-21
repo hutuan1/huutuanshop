@@ -149,18 +149,17 @@ function findAccount(rows, targetCode) {
 }
 
 module.exports = async (req, res) => {
-  const proto = req.headers["x-forwarded-proto"] || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers.host;
-  const origin = `${proto}://${host}`;
+  const origin = "https://huutuanshop.vercel.app";
   const accCode = String((req.query && req.query.acc) || "").trim();
 
   try {
     // Tải song song file index.html tĩnh và dữ liệu Google Sheets CSV
     const [htmlRes, csvRes] = await Promise.all([
-      fetch(`${origin}/index.html`),
-      fetch(`${SHEET_CSV_URL}&_t=${Math.floor(Date.now() / 60000)}`)
+      fetch(`${origin}/index.html`, { redirect:"error", signal:AbortSignal.timeout(8000) }),
+      fetch(`${SHEET_CSV_URL}&_t=${Math.floor(Date.now() / 60000)}`, {signal:AbortSignal.timeout(8000)})
     ]);
 
+    if (!htmlRes.ok) return res.redirect(302, "/index.html");
     let html = await htmlRes.text();
 
     if (accCode) {
@@ -174,7 +173,7 @@ module.exports = async (req, res) => {
       // gọi thẳng Apps Script lấy dữ liệu tức thì!
       if (!acc && ADMIN_API_URL) {
         try {
-          const apiRes = await fetch(`${ADMIN_API_URL}?action=list&_t=${Date.now()}`);
+          const apiRes = await fetch(`${ADMIN_API_URL}?action=list&_t=${Date.now()}`, {signal:AbortSignal.timeout(8000)});
           const apiData = await apiRes.json();
           if (apiData.ok && Array.isArray(apiData.items)) {
             const want = accCode.toLowerCase();
