@@ -217,6 +217,25 @@ function doPost(e) {
     if (!writeLock.tryLock(5000)) return jsonResponse({ok:false,error:"Shop đang bận. Vui lòng thử lại."});
     try {
 
+    if (action === "saveTrustDeposits") {
+      const requested = body.settings;
+      if (!requested || !Array.isArray(requested.TRUST_DEPOSITS) ||
+          requested.TRUST_DEPOSITS.length > 20) {
+        return jsonResponse({ok:false,error:"Danh sách thẻ uy tín không hợp lệ"});
+      }
+      const cleaned = sanitizeTrustDeposits(requested.TRUST_DEPOSITS);
+      if (cleaned.length !== requested.TRUST_DEPOSITS.length ||
+          cleaned.some(v => !v.url)) {
+        return jsonResponse({ok:false,error:"Thẻ uy tín phải có link HTTPS hợp lệ"});
+      }
+      const existing = readSettings() || {};
+      existing.TRUST_DEPOSIT_TITLE = String(requested.TRUST_DEPOSIT_TITLE || "").trim().slice(0,160);
+      existing.TRUST_DEPOSIT_SUBTITLE = String(requested.TRUST_DEPOSIT_SUBTITLE || "").trim().slice(0,300);
+      existing.TRUST_DEPOSITS = cleaned;
+      writeSettings(existing);
+      return jsonResponse({ok:true,count:cleaned.length});
+    }
+
     if (action === "saveSettings") {
       writeSettings(body.settings || {});
       return jsonResponse({ ok: true, message: "Đã lưu cài đặt web & banner lên Google Sheets!" });
