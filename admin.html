@@ -864,7 +864,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap">
         <div>
           <h2 id="form-heading" style="font-size:16px;font-weight:800">➕ Thêm acc mới vào kho</h2>
-          <p style="font-size:12px;color:var(--muted)">Dán link ảnh Google Drive vào ô Ảnh bìa 1–4, hệ thống tự xem trước ngay.</p>
+          <p style="font-size:12px;color:var(--muted)">Dán link ảnh để xem trước. Lưu acc mới thành công sẽ tự làm trống form để đăng acc tiếp theo.</p>
         </div>
         <button id="cancel-edit-btn" class="btn btn-outline hidden" onclick="startAddNew()">Hủy sửa (Thêm mới)</button>
       </div>
@@ -1016,11 +1016,12 @@
           <details style="font-size:12px;color:var(--muted)">
             <summary style="cursor:pointer;font-weight:700;color:var(--text)">Khóa Gemini để đọc ảnh</summary>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input id="ai-gemini-key" type="password" autocomplete="off" class="input" style="flex:1;min-width:220px" placeholder="Nhập khóa Gemini cho lần dùng này" />
+              <input id="ai-gemini-key" type="password" autocomplete="off" class="input" style="flex:1;min-width:220px" placeholder="Nhập khóa Gemini cho phiên đăng acc" />
 
+              <button type="button" class="btn btn-outline" onclick="clearGeminiKey()">Xóa khóa</button>
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn btn-outline">Lấy Key miễn phí ↗</a>
             </div>
-            <div style="margin-top:5px;font-size:11px">Khóa không được lưu sau khi tải lại trang. Không gửi ảnh có mật khẩu hoặc thông tin cá nhân.</div>
+            <div style="margin-top:5px;font-size:11px">Chỉ giữ khóa trong tab đang đăng nhập để đăng nhiều acc liên tiếp. Tải lại trang hoặc đăng xuất sẽ xóa khóa. Không gửi ảnh có mật khẩu hoặc thông tin cá nhân.</div>
           </details>
         </div>
 
@@ -1471,6 +1472,8 @@
 
     let items = [];
     let editingCode = null;
+    let accountSaving = false;
+    let accountScanning = false;
     let editingBannerId = null;
     let editingTrustId = null;
     let isLiveApi = Boolean(BASE_CFG.ADMIN_API_URL && BASE_CFG.ADMIN_API_URL.trim());
@@ -1765,7 +1768,7 @@
       });
       if (name === "banners") renderBannerPreview();
       if (name === "trust") renderTrustLivePreview();
-      if (name === "form") clearGeminiKey();
+      // Keep the ephemeral Gemini key for this authenticated tab.
     }
 
     // ==================== TAB 1 & 2: ACCOUNTS ====================
@@ -1955,6 +1958,7 @@
     }
 
     async function scanImagesWithAI() {
+      if (accountSaving || accountScanning) return;
       const urls = ["f-img1", "f-img2", "f-img3", "f-img4"]
         .map(id => document.getElementById(id).value.trim())
         .filter(Boolean);
@@ -1966,6 +1970,7 @@
       const btn = document.getElementById("ai-scan-links-btn");
       btn.disabled = true;
       btn.textContent = "⏳ AI đang soi ảnh...";
+      accountScanning = true;
 
       try {
         const apiKey = getActiveGeminiKey();
@@ -1983,6 +1988,7 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "✨ AI đọc từ Ảnh bìa 1–4";
+        accountScanning = false;
       }
     }
 
@@ -2012,11 +2018,12 @@
     async function scanLocalFilesWithAI(e) {
       const files = Array.from(e.target.files || []).slice(0, 4);
       e.target.value = "";
-      if (!files.length) return;
+      if (!files.length || accountSaving || accountScanning) return;
 
       const btn = document.getElementById("ai-scan-links-btn");
       btn.disabled = true;
       btn.textContent = "⏳ AI đang đọc " + files.length + " ảnh...";
+      accountScanning = true;
 
       try {
         const imageBase64s = await Promise.all(files.map(fileToCompressedBase64));
@@ -2035,12 +2042,29 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "✨ AI đọc từ Ảnh bìa 1–4";
+        accountScanning = false;
       }
     }
 
+    function accountFormBusy() {
+      if (!accountSaving && !accountScanning) return false;
+      showToast(accountSaving ? "⏳ Đang lưu acc, vui lòng chờ." : "⏳ AI đang đọc ảnh, vui lòng chờ.");
+      return true;
+    }
+
     function startAddNew() {
+      if (accountFormBusy()) return;
+      resetAccountForm();
+      switchTab("form");
+    }
+
+    function resetAccountForm() {
       editingCode = null;
+      // Reset only listing information; the key stays in memory in this tab,
+      // never in localStorage/sessionStorage or the listing sent to Sheets.
+      const activeKey = adminToken ? getActiveGeminiKey() : "";
       document.getElementById("acc-form").reset();
+      document.getElementById("ai-gemini-key").value = activeKey;
       document.getElementById("f-code").value = suggestNextCode();
       document.getElementById("f-type").value = "FF Việt Nam";
       document.getElementById("f-photos").value = 80;
@@ -2049,12 +2073,11 @@
       document.getElementById("cancel-edit-btn").classList.add("hidden");
       document.getElementById("f-price-preview").textContent = "";
       parseSupportToControls("");
-      clearGeminiKey();
       renderImagePreviews();
-      switchTab("form");
     }
 
     function editItem(code) {
+      if (accountFormBusy()) return;
       const it = items.find(x => x.ma_acc === code);
       if (!it) return;
       editingCode = code;
@@ -2077,7 +2100,6 @@
       document.getElementById("cancel-edit-btn").classList.remove("hidden");
       updatePricePreview();
       parseSupportToControls(it.ho_tro || "");
-      clearGeminiKey();
       renderImagePreviews();
       switchTab("form");
     }
@@ -2099,6 +2121,8 @@
 
     async function handleSaveForm(e) {
       e.preventDefault();
+      if (accountFormBusy()) return;
+      const originalCode = editingCode;
       const item = {
         ma_acc: document.getElementById("f-code").value.trim().toUpperCase(),
         tieu_de: document.getElementById("f-title").value.trim(),
@@ -2118,14 +2142,25 @@
       };
 
       const btn = document.getElementById("save-btn");
+      const form = document.getElementById("acc-form");
+      accountSaving = true;
+      form.inert = true;
       btn.disabled = true;
       btn.textContent = "⏳ Đang lưu...";
       try {
         if (isLiveApi) {
-          if (editingCode) await callApi({ action: "update", code: editingCode, item });
+          if (originalCode) await callApi({ action: "update", code: originalCode, item });
           else await callApi({ action: "add", item });
+          // Only after a confirmed write. Keep the just-saved entry in memory
+          // if the immediate catalog reload is stale/unavailable.
+          if (originalCode) items = items.filter(x => x.ma_acc !== originalCode);
+          items = [item, ...items.filter(x => x.ma_acc !== item.ma_acc)];
           await loadData(false);
-          showToast(`✅ Đã lưu ${item.ma_acc} lên Google Sheets!`);
+          if (!items.some(x => x.ma_acc === item.ma_acc)) {
+            items = [item, ...items.filter(x => x.ma_acc !== originalCode)];
+            refreshAll();
+          }
+          showToast(originalCode ? `✅ Đã lưu ${item.ma_acc} lên Google Sheets!` : `✅ Đã lưu ${item.ma_acc}. Sẵn sàng đăng acc tiếp!`);
         } else {
           if (editingCode) {
             const idx = items.findIndex(x => x.ma_acc === editingCode);
@@ -2135,11 +2170,14 @@
           refreshAll();
           showToast(`✅ Đã lưu ${item.ma_acc}! Mở lại index.html để xem ngay.`);
         }
-        editingCode = null;
-        switchTab("list");
+        resetAccountForm();
+        switchTab(originalCode ? "list" : "form");
+        if (!originalCode) document.getElementById("form-heading").scrollIntoView({block:"start", behavior:"auto"});
       } catch (err) {
         showToast("❌ Lỗi: " + err.message);
       } finally {
+        accountSaving = false;
+        form.inert = false;
         btn.disabled = false;
         btn.textContent = "💾 Lưu vào kho acc";
       }
