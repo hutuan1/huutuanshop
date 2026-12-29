@@ -2,15 +2,16 @@
 
 // Vercel Serverless Function (CommonJS):
 // Chỉ dùng khóa Gemini của phiên quản trị hiện tại.
-// Tự động hỏi Google danh sách model Flash mới nhất đang hoạt động để không bao giờ bị lỗi 404 hết hạn model!
+// Chọn model đọc ảnh/trích xuất văn bản đã kiểm tra tài liệu, không chọn model tạo video.
 
 const MAX_IMAGE = 1024 * 1024;
 const MAX_TOTAL = 2.5 * 1024 * 1024;
 const MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DRIVE_HOSTS = new Set(['drive.google.com', 'drive.usercontent.google.com', 'lh3.googleusercontent.com']);
 
-let cachedModels = null;
-let cachedAt = 0;
+// Both support image input and structured text output, including the documented free tier.
+// Do not select Omni/Nano Banana/audio or arbitrary new models just by their name.
+const SCAN_MODELS = Object.freeze(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
 
 function driveUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
@@ -66,47 +67,6 @@ function readUpload(img) {
 
 function fail(res, status, error, extra = {}) {
   return res.status(status).json({ ok: false, error, ...extra });
-}
-
-async function getAvailableModels(apiKey) {
-  if (cachedModels && Date.now() - cachedAt < 10 * 60 * 1000) {
-    return cachedModels;
-  }
-  try {
-    const rsp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
-      headers: { 'x-goog-api-key': apiKey },
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000)
-    });
-    if (rsp.ok) {
-      const json = await rsp.json();
-      const valid = (json.models || [])
-        .filter((m) =>
-          Array.isArray(m.supportedGenerationMethods) &&
-          m.supportedGenerationMethods.includes('generateContent') &&
-          /^models\/gemini-/i.test(m.name) &&
-          /flash/i.test(m.name) &&
-          !/(tts|audio|image|embedding|live|robotics|computer-use|thinking-exp)/i.test(m.name)
-        )
-        .map((m) => m.name.replace(/^models\//, ''));
-
-      // Ưu tiên bản ổn định mới nhất (không chứa preview/exp lên trước, rồi sort số phiên bản giảm dần)
-      valid.sort((a, b) => {
-        const aPrev = /(preview|exp)/i.test(a) ? 1 : 0;
-        const bPrev = /(preview|exp)/i.test(b) ? 1 : 0;
-        if (aPrev !== bPrev) return aPrev - bPrev;
-        return b.localeCompare(a, undefined, { numeric: true });
-      });
-
-      if (valid.length) {
-        cachedModels = valid.slice(0, 5);
-        cachedAt = Date.now();
-        return cachedModels;
-      }
-    }
-  } catch (e) {}
-
-  return ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'];
 }
 
 async function callGemini(apiKey, parts, model) {
@@ -235,20 +195,24 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
 }`;
   parts.push({ text: promptText });
 
-  const models = await getAvailableModels(apiKey);
+  const models = SCAN_MODELS;
   const errors = [];
-  let lastStatus = 502;
+  let sawRateLimit = false;
 
   for (const model of models) {
     try {
       const rsp = await callGemini(apiKey, parts, model);
-      lastStatus = rsp.status;
+      if (rsp.status === 429) sawRateLimit = true;
 
       if (rsp.status === 401 || rsp.status === 403) {
         return fail(res, 400, 'Khóa Gemini không hợp lệ hoặc chưa có quyền.');
       }
       if (!rsp.ok) {
         errors.push(`${model} (${rsp.status})`);
+        // Do not amplify invalid payloads or payment/permission failures.
+        if (![404, 408, 429].includes(rsp.status) && rsp.status < 500) {
+          return fail(res, 502, 'Gemini từ chối yêu cầu đọc ảnh. Kiểm tra quyền và cấu hình API trong Google AI Studio.');
+        }
         continue;
       }
 
@@ -282,9 +246,8 @@ Trả về DUY NHẤT 1 JSON hợp lệ (không thêm markdown, không giải th
     }
   }
 
-  return fail(
-    res,
-    lastStatus === 429 ? 429 : 502,
-    'Không gọi được Gemini: ' + errors.slice(0, 2).join(' | ')
-  );
+  if (sawRateLimit) {
+    return fail(res, 429, 'Gemini đang giới hạn lượt đọc ảnh (429). Hãy chờ một lúc rồi thử 1 ảnh; nếu vẫn lỗi, kiểm tra hạn mức dự án trong Google AI Studio.');
+  }
+  return fail(res, 502, 'Không gọi được Gemini: ' + errors.slice(0, 2).join(' | '));
 };
