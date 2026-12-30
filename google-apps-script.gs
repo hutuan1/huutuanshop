@@ -217,6 +217,7 @@ function doPost(e) {
     if (!writeLock.tryLock(5000)) return jsonResponse({ok:false,error:"Shop đang bận. Vui lòng thử lại."});
     try {
 
+    if (SALES_ACTIONS_V1.includes(action)) return jsonResponse(salesDispatch_(body,props));
     if (action === "saveTrustDeposits") {
       const requested = body.settings;
       if (!requested || !Array.isArray(requested.TRUST_DEPOSITS) ||
@@ -290,5 +291,121 @@ function doPost(e) {
     } finally { writeLock.releaseLock(); }
   } catch (err) {
     return jsonResponse({ ok: false, error: "Dữ liệu không hợp lệ hoặc không lưu được. Kiểm tra lại." });
+  }
+}
+
+/* Private sale ledger. This does not touch the public account catalog. */
+const SALES_ACTIONS_V1 = Object.freeze(["salesList","salesInit","salesCreate","salesPayment","salesSchedule","salesCheck"]);
+const SALES_HEADERS_V1 = ["event_v1"];
+function salesFail_(message){throw new Error(message);}
+function salesText_(v,max,required=false){
+  if(typeof v!=="string")salesFail_("Dữ liệu chữ không hợp lệ.");
+  v=v.trim(); if(v.length>max||(required&&!v)||/[\x00-\x1f\x7f]/.test(v))salesFail_("Dữ liệu chữ không hợp lệ."); return v;
+}
+function salesMoney_(v,min=0){
+  if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>1000000000)salesFail_("Số tiền phải là số nguyên VND hợp lệ.");return v;
+}
+function salesDate_(v,optional=false){
+  if(optional&&v==="")return "";
+  if(typeof v!=="string"||!/^20\d{2}-\d{2}-\d{2}$/.test(v))salesFail_("Ngày không hợp lệ.");
+  const d=new Date(v+"T00:00:00Z");if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==v)salesFail_("Ngày không hợp lệ.");return v;
+}
+function salesDue_(v){
+  if(v==="")return "";
+  if(typeof v!=="string"||!/^20\d{2}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(v))salesFail_("Hạn nhắc không hợp lệ.");
+  salesDate_(v.slice(0,10));return v;
+}
+function salesId_(v){if(typeof v!=="string"||!/^[A-Za-z0-9_-]{16,80}$/.test(v))salesFail_("Mã thao tác không hợp lệ.");return v;}
+function salesSheet_(props,init=false){
+  const id=props.getProperty("SALES_LEDGER_SPREADSHEET_ID");
+  if(typeof id!=="string"||!/^[A-Za-z0-9_-]{20,150}$/.test(id))salesFail_("Chưa cấu hình sổ công nợ riêng. Không lưu vào bảng acc công khai.");
+  const publicId=getAccountsSheet().getParent().getId();if(id===publicId)salesFail_("Sổ công nợ phải là bảng tính riêng.");
+  const file=DriveApp.getFileById(id);
+  if(file.getSharingAccess()!==DriveApp.Access.PRIVATE)salesFail_("Sổ công nợ chưa đặt riêng tư.");
+  const owner=file.getOwner();const email=owner&&owner.getEmail();
+  if(!email||[...file.getEditors(),...file.getViewers()].some(u=>u.getEmail()!==email))salesFail_("Sổ công nợ đang chia sẻ với tài khoản khác.");
+  const ss=SpreadsheetApp.openById(id);let sh=ss.getSheetByName("SalesEventsV1");
+  if(!sh&&init){sh=ss.insertSheet("SalesEventsV1");sh.getRange(1,1,1,1).setValues([SALES_HEADERS_V1]);}
+  if(!sh||sh.getLastRow()<1||sh.getLastColumn()!==1||sh.getRange(1,1).getValue()!==SALES_HEADERS_V1[0])salesFail_("Cấu trúc sổ chưa được khởi tạo hoặc không hợp lệ.");
+  return sh;
+}
+function salesNormalize_(body){
+  const op=body.action;const id=salesId_(body.requestId);
+  if(op==="salesCreate"){
+    const code=salesText_(body.code,50,true);if(!/^[A-Za-z0-9_-]{1,50}$/.test(code))salesFail_("Mã acc không hợp lệ.");
+    const soldOn=salesDate_(body.soldOn);const total=salesMoney_(body.total,1);const deposit=salesMoney_(body.deposit);
+    if(deposit>total)salesFail_("Cọc không được lớn hơn giá bán.");
+    return {id,op,code,customer:salesText_(body.customer,80,true),soldOn,total,deposit,
+      depositOn:deposit?salesDate_(body.depositOn||soldOn):"",pickup:salesDue_(body.pickup||""),deliveryOn:salesDate_(body.deliveryOn||"",true),due:salesDue_(body.due||""),check:salesDue_(body.check||""),note:salesText_(body.note||"",300)};
+  }
+  const orderId=salesId_(body.orderId);
+  if(op==="salesPayment")return {id,op,orderId,amount:salesMoney_(body.amount,1),paidOn:salesDate_(body.paidOn),reference:salesText_(body.reference||"",120,true)};
+  if(op==="salesSchedule")return {id,op,orderId,pickup:salesDue_(body.pickup||""),deliveryOn:salesDate_(body.deliveryOn||"",true),due:salesDue_(body.due||""),check:salesDue_(body.check||"")};
+  if(op==="salesCheck")return {id,op,orderId,nextCheck:salesDue_(body.nextCheck||"")};
+  salesFail_("Thao tác không hợp lệ.");
+}
+function salesReplay_(sh){
+  let rows=sh.getLastRow();if(rows>10001)salesFail_("Sổ đã lớn; cần sao lưu trước khi tiếp tục.");
+  const orders=new Map(),events=new Map();
+  function apply(input,at){
+    if(orders.has(input.id)||events.has(input.id))salesFail_("Mã thao tác đã dùng.");
+    if(input.op==="salesCreate"){
+      if([...orders.values()].some(o=>o.code.toLowerCase()===input.code.toLowerCase()))salesFail_("Acc đã có hồ sơ bán. Mở hồ sơ cũ để ghi góp.");
+      if(input.pickup&&input.pickup.slice(0,10)<input.soldOn||input.deliveryOn&&input.deliveryOn<input.soldOn||input.due&&input.due.slice(0,10)<input.soldOn||input.check&&input.check.slice(0,10)<input.soldOn)salesFail_("Ngày giao hoặc hạn nhắc trước ngày bán.");
+      orders.set(input.id,{id:input.id,code:input.code,customer:input.customer,soldOn:input.soldOn,total:input.total,paid:input.deposit,pickup:input.pickup,deliveryOn:input.deliveryOn,due:input.due,check:input.check,note:input.note,lastCheck:"",payments:input.deposit?[{date:input.depositOn,amount:input.deposit,kind:"Cọc",reference:""}]:[]});
+    }else{
+      const o=orders.get(input.orderId);if(!o)salesFail_("Không tìm thấy đơn.");
+      if(input.op==="salesPayment"){
+        if(input.paidOn<o.soldOn)salesFail_("Ngày góp trước ngày bán.");
+        if(input.amount>o.total-o.paid)salesFail_("Tiền góp vượt số tiền còn lại.");
+        if([...orders.values()].some(x=>x.payments.some(p=>p.reference&&p.reference.toLowerCase()===input.reference.toLowerCase())))salesFail_("Mã bill đã được ghi nhận.");
+        o.paid+=input.amount;o.payments.push({date:input.paidOn,amount:input.amount,kind:"Góp",reference:input.reference});
+      }else if(input.op==="salesSchedule"){
+        if(input.pickup&&input.pickup.slice(0,10)<o.soldOn||input.deliveryOn&&input.deliveryOn<o.soldOn||input.due&&input.due.slice(0,10)<o.soldOn||input.check&&input.check.slice(0,10)<o.soldOn)salesFail_("Ngày giao hoặc hạn nhắc trước ngày bán.");
+        o.pickup=input.pickup;o.deliveryOn=input.deliveryOn;o.due=input.due;o.check=input.check;
+      }else if(input.op==="salesCheck"){o.lastCheck=at;o.check=input.nextCheck;}
+      else salesFail_("Sổ chứa sự kiện không hợp lệ.");
+    }
+    events.set(input.id,input);
+  }
+  if(rows>1)for(const [cell] of sh.getRange(2,1,rows-1,1).getValues()){
+    if(typeof cell!=="string"||!cell.startsWith("J:"))salesFail_("Sổ có dữ liệu bất thường.");
+    const e=JSON.parse(cell.slice(2));if(!e||e.v!==1||typeof e.at!=="string"||!e.input)salesFail_("Sổ có dữ liệu bất thường.");
+    const canonical=salesNormalize_(Object.assign({},e.input,{action:e.input.op,requestId:e.input.id}));
+    if(JSON.stringify(canonical)!==JSON.stringify(e.input))salesFail_("Sổ có dữ liệu bất thường.");
+    apply(canonical,e.at);
+  }
+  return {orders,events,apply};
+}
+function salesView_(state,now){
+  const orders=[...state.orders.values()].map(o=>Object.assign({},o,{remaining:o.total-o.paid})).sort((a,b)=>b.soldOn.localeCompare(a.soldOn)||a.code.localeCompare(b.code));
+  const tasks=[];let paid=0,remaining=0;
+  for(const o of orders){
+    paid+=o.paid;remaining+=o.remaining;
+    if(o.remaining>0&&o.due)tasks.push({orderId:o.id,code:o.code,kind:"payment",at:o.due,overdue:o.due<now});
+    if(o.pickup&&!o.deliveryOn)tasks.push({orderId:o.id,code:o.code,kind:"delivery",at:o.pickup,overdue:o.pickup<now});
+    if(o.check)tasks.push({orderId:o.id,code:o.code,kind:"check",at:o.check,overdue:o.check<now});
+  }
+  tasks.sort((a,b)=>a.at.localeCompare(b.at));
+  return {ok:true,orders,tasks,summary:{paid,remaining,overdue:tasks.filter(t=>t.overdue).length,awaitDelivery:orders.filter(o=>!o.deliveryOn).length}};
+}
+function salesDispatch_(body,props){
+  try{
+    if(!SALES_ACTIONS_V1.includes(body.action))salesFail_("Thao tác không hợp lệ.");
+    const sh=salesSheet_(props,body.action==="salesInit");
+    const state=salesReplay_(sh);const now=Utilities.formatDate(new Date(),"Asia/Ho_Chi_Minh","yyyy-MM-dd'T'HH:mm");
+    if(body.action==="salesList"||body.action==="salesInit")return salesView_(state,now);
+    const input=salesNormalize_(body),prior=state.events.get(input.id);
+    if(prior){
+      if(JSON.stringify(input)!==JSON.stringify(prior))salesFail_("Mã thao tác trùng với nội dung khác.");
+      return salesView_(state,now);
+    }
+    state.apply(input,now);
+    // One append-only row per accepted operation. Leading J: ensures Sheets never interprets values as formulas.
+    sh.appendRow(["J:"+JSON.stringify({v:1,at:now,input})]);
+    return salesView_(state,now);
+  }catch(e){
+    // Fail closed instead of exposing file IDs, private sheet rows, or stack traces.
+    return {ok:false,error:(e&&typeof e.message==="string"&&/^(Sổ|Chưa|Dữ liệu chữ|Số tiền|Ngày|Hạn|Mã|Cọc|Acc|Không tìm thấy|Tiền góp|Thao tác)/.test(e.message))?e.message:"Không thể mở hoặc ghi sổ công nợ riêng. Kiểm tra cấu hình."};
   }
 }
