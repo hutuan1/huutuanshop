@@ -845,7 +845,7 @@
       <h3>Việc chưa xử lý</h3><p>Trên iPhone: mở Admin bằng Safari, bấm Thêm Lời nhắc một lần rồi kiểm tra trong ứng dụng Lời nhắc. Đây là bản sao một chiều; nếu đã tạo, đổi hạn hoặc thu đủ tiền, hãy chỉnh/hoàn thành lời nhắc cũ trên iPhone để tránh trùng.</p><div id="sales-tasks"></div>
       <h3>Thêm hồ sơ bán</h3>
       <form id="sales-create-form">
-        <label>Mã acc <input name="code" required maxlength="50"></label>
+        <label>Mã acc <input name="code" list="sales-catalog-codes" required maxlength="50" autocomplete="off" placeholder="VD: 1120 hoặc MS1120" aria-describedby="sales-catalog-hint"><datalist id="sales-catalog-codes"></datalist><small id="sales-catalog-hint" aria-live="polite">Nhập mã acc để lấy giá trong kho.</small></label>
         <label>Tên gọi khách <input name="customer" required maxlength="80" autocomplete="off"></label>
         <label>Ngày chốt bán <input name="soldOn" type="date" required></label>
         <label>Giá bán (đ) <input name="total" type="number" min="1" max="1000000000" step="1" required></label>
@@ -1514,6 +1514,7 @@
     } catch (e) {}
 
     let items = [];
+    let salesCatalogLiveReady = false;
     let editingCode = null;
     let accountSaving = false;
     let accountScanning = false;
@@ -1687,13 +1688,14 @@
     }
 
     async function loadData(showMsg = false) {
+      salesCatalogLiveReady = false;
       if (isLiveApi) {
         try {
           const sep = BASE_CFG.ADMIN_API_URL.includes("?") ? "&" : "?";
           const res = await fetch(`${BASE_CFG.ADMIN_API_URL}${sep}action=all&_t=${Date.now()}`);
           const data = await res.json();
           if (data.ok) {
-            if (Array.isArray(data.items)) items = data.items;
+            if (Array.isArray(data.items)) { items = data.items; salesCatalogLiveReady = true; }
             if (data.settings && typeof data.settings === "object") {
               settings = Object.assign({}, settings, data.settings);
             }
@@ -1792,6 +1794,7 @@
       renderTrustDepositList();
       populateSettingsForm();
       generateFbTemplates();
+      if (typeof window.refreshSalesCatalog === "function") window.refreshSalesCatalog();
     }
 
     function updateStats() {
@@ -2957,6 +2960,58 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
  const localDate=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const id=()=>crypto.randomUUID();
  const pending=new WeakMap(); const openedReminders=new Set(); let busy=false;
+ const createForm=E("sales-create-form");
+ let lastCatalogCode="", autoPrice=null, manualPrice=false, previousSalesOrders=[];
+ const aliasOf=raw=>{const s=String(raw??"").trim();const m=s.match(/^(?:ms[\s_-]*)?(\d+)$/i);return m?m[1]:"";};
+ function findCatalogMatch(value){
+   if(!salesCatalogLiveReady||!Array.isArray(items))return {item:null,ambiguous:false};
+   const raw=String(value??"").trim();if(!raw)return {item:null,ambiguous:false};
+   const direct=items.filter(x=>String(x.ma_acc??"").trim().toLowerCase()===raw.toLowerCase());
+   if(direct.length)return {item:direct.length===1?direct[0]:null,ambiguous:direct.length!==1};
+   const alias=aliasOf(raw);if(!alias)return {item:null,ambiguous:false};
+   const hits=items.filter(x=>aliasOf(x.ma_acc)===alias);
+   return {item:hits.length===1?hits[0]:null,ambiguous:hits.length>1};
+ }
+ function catalogPrice(item){const n=parsePrice(item.gia);return Number.isSafeInteger(n)&&n>=1&&n<=1000000000?n:null;}
+ function resetSalesLookup(){
+   lastCatalogCode="";autoPrice=null;manualPrice=false;
+   E("sales-catalog-hint").textContent="Nhập mã acc để lấy giá trong kho.";
+ }
+ function resolveSalesPrice(source="refresh"){
+   const code=createForm.elements.code,total=createForm.elements.total,hint=E("sales-catalog-hint"),raw=code.value.trim();
+   if(!salesCatalogLiveReady){hint.textContent="Chưa đồng bộ kho thật. Em có thể nhập mã và giá thủ công.";return null;}
+   const match=findCatalogMatch(raw);
+   if(!match.item){
+     if(source==="input"&&autoPrice!==null&&!manualPrice&&total.value===String(autoPrice))total.value="";
+     autoPrice=null;
+     hint.textContent=!raw?"Nhập mã acc để lấy giá trong kho.":match.ambiguous?"Có nhiều mã khớp. Nhập đúng mã đầy đủ trong kho.":"Không tìm thấy trong kho. Có thể nhập thủ công; hãy kiểm tra giá.";
+     return null;
+   }
+   const item=match.item, canonical=String(item.ma_acc).trim(),key=canonical.toLowerCase(),price=catalogPrice(item);
+   const changed=key!==lastCatalogCode;
+   if(changed&&lastCatalogCode&&source==="input"){manualPrice=false;autoPrice=null;total.value="";}
+   if(price!==null&&!manualPrice){total.value=String(price);autoPrice=price;}
+   else if(price===null){if(autoPrice!==null&&!manualPrice&&total.value===String(autoPrice))total.value="";autoPrice=null;}
+   lastCatalogCode=key;
+   if(source==="blur"||source==="submit")code.value=canonical;
+   hint.textContent="Kho: "+canonical+(price!==null?" · "+vnd(price):" · Chưa có giá hợp lệ")+" · "+String(item.trang_thai||"")+" — có thể chỉnh giá chốt bên phải.";
+   return item;
+ }
+ function refreshSalesCatalog(){
+   const list=E("sales-catalog-codes");list.replaceChildren();
+   if(salesCatalogLiveReady&&Array.isArray(items))for(const item of items){
+     const code=String(item.ma_acc??"").trim();
+     if(!/^[A-Za-z0-9_-]{1,50}$/.test(code))continue;
+     const option=document.createElement("option"),price=catalogPrice(item);
+     option.value=code;option.label=price===null?String(item.trang_thai||""):vnd(price)+" · "+String(item.trang_thai||"");
+     list.append(option);
+   }
+   resolveSalesPrice("refresh");
+ }
+ createForm.elements.code.addEventListener("input",()=>resolveSalesPrice("input"));
+ createForm.elements.code.addEventListener("blur",()=>resolveSalesPrice("blur"));
+ createForm.elements.total.addEventListener("input",()=>{manualPrice=true;autoPrice=null;});
+ window.refreshSalesCatalog=refreshSalesCatalog;
  function reminder(task){
    const payload=JSON.stringify({title:(task.kind==="payment"?"Hạn góp ":task.kind==="delivery"?"Hẹn giao acc ":"Check acc ")+task.code,due:task.at,timeZone:"Asia/Ho_Chi_Minh"});
    const u="shortcuts://run-shortcut?name="+encodeURIComponent("huutuanshop loi nhac")+"&input=text&text="+encodeURIComponent(payload);
@@ -2970,6 +3025,7 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
    return a;
  }
  function render(data){
+   previousSalesOrders=Array.isArray(data.orders)?data.orders.slice():[];
    E("sales-summary").textContent="Đã thu "+vnd(data.summary.paid)+" | Còn phải thu "+vnd(data.summary.remaining)+" | Quá hạn "+data.summary.overdue+" | Chưa giao "+data.summary.awaitDelivery;
    E("sales-tasks").replaceChildren();
    for(const t of data.tasks){
@@ -3011,14 +3067,24 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
    if(prior&&prior.fingerprint!==fingerprint){msg("Nội dung đã thay đổi sau lần lưu chưa xác nhận. Làm mới để kiểm tra trước khi thử lại.");busy=false;return;}
    if(!prior){prior={fingerprint,id:id()};pending.set(form,prior);}
    msg("Đang lưu...");
-   try{const data=await callApi({...payload,requestId:prior.id});pending.delete(form);if(form===E("sales-create-form")){form.reset();form.elements.soldOn.value=localDate();}render(data);msg("Đã lưu.");}
+   try{const data=await callApi({...payload,requestId:prior.id});pending.delete(form);if(form===E("sales-create-form")){form.reset();form.elements.soldOn.value=localDate();resetSalesLookup();}render(data);msg("Đã lưu.");}
    catch(e){msg(e.message+" — nếu chưa rõ đã lưu hay chưa, thử lại cùng nội dung.");}finally{busy=false;}
  }
  E("sales-create-form").elements.soldOn.value=localDate();
- E("sales-create-form").addEventListener("submit",e=>{e.preventDefault();const f=e.currentTarget,x=Object.fromEntries(new FormData(f));submit(f,{action:"salesCreate",...x,total:Number(x.total),deposit:Number(x.deposit)});});
- E("sales-reload").addEventListener("click",load);
+ E("sales-create-form").addEventListener("submit",e=>{
+   e.preventDefault();const f=e.currentTarget;
+   const match=findCatalogMatch(f.elements.code.value);
+   if(match.ambiguous){msg("Có nhiều mã acc khớp, em hãy nhập mã đầy đủ.");return;}
+   const item=resolveSalesPrice("submit");
+   if(item&&previousSalesOrders.some(o=>{const existing=findCatalogMatch(o.code);return existing.item&&String(existing.item.ma_acc).toLowerCase()===String(item.ma_acc).toLowerCase();})){
+     msg("Acc này đã có hồ sơ bán. Em mở hồ sơ cũ để ghi góp hoặc sửa lịch.");return;
+   }
+   if(!f.reportValidity())return;
+   const x=Object.fromEntries(new FormData(f));submit(f,{action:"salesCreate",...x,total:Number(x.total),deposit:Number(x.deposit)});
+ });
+ E("sales-reload").addEventListener("click",()=>{if(typeof loadData==="function")loadData(false);load();});
  E("sales-init").addEventListener("click",async()=>{if(busy||!confirm("Khởi tạo sổ công nợ trong bảng tính riêng đã cấu hình?"))return;busy=true;try{render(await callApi({action:"salesInit"}));msg("Sổ đã sẵn sàng.");}catch(e){msg(e.message);}finally{busy=false;}});
- window.loadPrivateSales=load;
+ window.loadPrivateSales=()=>{refreshSalesCatalog();return load();};
 })();
 
 </script>
