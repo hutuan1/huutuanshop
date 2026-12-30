@@ -726,6 +726,23 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
+<style>
+#pane-sales{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#pane-sales h2,#pane-sales h3{margin:14px 0 10px}
+#pane-sales p{margin:8px 0}
+#sales-summary{background:#172436;border:1px solid #334155;border-radius:10px;padding:12px;margin:12px 0;line-height:1.5}
+#sales-create-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
+#pane-sales label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#cbd5e1;font-size:14px}
+#pane-sales input{background:#0d1725;color:#f1f5f9;border:1px solid #334155;border-radius:8px;padding:10px;min-height:40px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;color-scheme:dark;font-size:16px}
+#pane-sales form:not(#sales-create-form){margin:10px 0}
+#pane-sales form:not(#sales-create-form) input{width:auto;flex:1 1 180px}
+#pane-sales form:not(#sales-create-form) label{flex:1 1 180px}
+#pane-sales .btn{white-space:normal;max-width:100%;text-align:center}
+#sales-tasks>div{background:#172436;border:1px solid #334155;border-radius:8px;padding:10px;line-height:1.5}
+#sales-list article{min-width:0;overflow-wrap:anywhere}
+#sales-list li{margin-left:18px}
+@media(max-width:650px){#sales-create-form{grid-template-columns:minmax(0,1fr)}#pane-sales form:not(#sales-create-form){display:grid!important;grid-template-columns:minmax(0,1fr)}#pane-sales form:not(#sales-create-form) input{width:100%}}
+</style>
 </head>
 <body>
 
@@ -810,6 +827,7 @@
 
     <!-- 6 Navigation Tabs -->
     <div class="tabs">
+      <button id="t-sales" class="tab-btn" onclick="switchTab('sales')">Sổ trả góp</button>
       <button id="t-list" class="tab-btn active" onclick="switchTab('list')">📦 Kho Acc</button>
       <button id="t-form" class="tab-btn" onclick="switchTab('form')">➕ Thêm / Sửa Acc</button>
       <button id="t-banners" class="tab-btn" onclick="switchTab('banners')">🖼️ Quản lý Banner</button>
@@ -819,6 +837,31 @@
     </div>
 
     <!-- ==================== TAB 1: LIST ==================== -->
+    <section id="pane-sales" class="card panel hidden">
+      <h2>Sổ bán acc &amp; trả góp</h2>
+      <p>Chỉ quản trị viên. Không tự thay đổi trạng thái acc trên trang công khai.</p>
+      <div id="sales-summary" aria-live="polite"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="sales-reload" type="button" class="btn btn-outline">Làm mới</button><button id="sales-init" type="button" class="btn btn-outline">Khởi tạo sổ riêng</button></div>
+      <h3>Việc chưa xử lý</h3><p>Trên iPhone: mở Admin bằng Safari, bấm Thêm Lời nhắc một lần rồi kiểm tra trong ứng dụng Lời nhắc. Đây là bản sao một chiều; nếu đã tạo, đổi hạn hoặc thu đủ tiền, hãy chỉnh/hoàn thành lời nhắc cũ trên iPhone để tránh trùng.</p><div id="sales-tasks"></div>
+      <h3>Thêm hồ sơ bán</h3>
+      <form id="sales-create-form">
+        <label>Mã acc <input name="code" required maxlength="50"></label>
+        <label>Tên gọi khách <input name="customer" required maxlength="80" autocomplete="off"></label>
+        <label>Ngày chốt bán <input name="soldOn" type="date" required></label>
+        <label>Giá bán (đ) <input name="total" type="number" min="1" max="1000000000" step="1" required></label>
+        <label>Cọc trước (đ) <input name="deposit" type="number" min="0" max="1000000000" step="1" value="0" required></label>
+        <label>Ngày nhận cọc <input name="depositOn" type="date"></label>
+        <label>Hẹn giao acc (giờ VN) <input name="pickup" type="datetime-local"></label>
+        <label>Ngày đã giao acc <input name="deliveryOn" type="date"></label>
+        <label>Hạn góp (giờ VN) <input name="due" type="datetime-local"></label>
+        <label>Lịch check acc (giờ VN) <input name="check" type="datetime-local"></label>
+        <label>Ghi chú riêng <input name="note" maxlength="300" autocomplete="off"></label>
+        <button type="submit" class="btn">Lưu hồ sơ</button>
+      </form>
+      <p>Không lưu mật khẩu, mã OTP hoặc thông tin đăng nhập acc.</p>
+      <h3>Danh sách đơn</h3><div id="sales-list"></div>
+      <p id="sales-msg" role="status" aria-live="polite"></p>
+    </section>
     <section id="pane-list" class="card panel">
       <div class="toolbar">
         <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:240px">
@@ -1762,11 +1805,12 @@
     }
 
     function switchTab(name) {
-      ["list", "form", "banners", "trust", "settings", "tools"].forEach(t => {
+      ["list", "form", "banners", "trust", "settings", "tools","sales"].forEach(t => {
         document.getElementById("pane-" + t).classList.toggle("hidden", t !== name);
         document.getElementById("t-" + t).classList.toggle("active", t === name);
       });
       if (name === "banners") renderBannerPreview();
+      if (name === "sales") window.loadPrivateSales();
       if (name === "trust") renderTrustLivePreview();
       // Keep the ephemeral Gemini key for this authenticated tab.
     }
@@ -2902,5 +2946,81 @@ Mỗi mã mình đều chụp sẵn full 60–80 ảnh chi tiết tủ đồ + k
 
     boot();
   </script>
+<script>
+
+/* Admin-only private sales ledger UI, no persistent browser cache. */
+(function(){
+ const E=id=>document.getElementById(id), msg=(s)=>E("sales-msg").textContent=s;
+ const vnd=n=>new Intl.NumberFormat("vi-VN").format(n)+" đ";
+ const node=(tag,t)=>{const x=document.createElement(tag);x.textContent=t;return x;};
+ function btn(label,fn){const b=node("button",label);b.type="button";b.className="btn btn-outline";b.addEventListener("click",fn);return b;}
+ const localDate=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const id=()=>crypto.randomUUID();
+ const pending=new WeakMap(); const openedReminders=new Set(); let busy=false;
+ function reminder(task){
+   const payload=JSON.stringify({title:(task.kind==="payment"?"Hạn góp ":task.kind==="delivery"?"Hẹn giao acc ":"Check acc ")+task.code,due:task.at,timeZone:"Asia/Ho_Chi_Minh"});
+   const u="shortcuts://run-shortcut?name="+encodeURIComponent("huutuanshop loi nhac")+"&input=text&text="+encodeURIComponent(payload);
+   const a=node("a","Thêm Lời nhắc iPhone");a.href=u;a.className="btn btn-outline";
+   const taskKey=JSON.stringify([task.kind,task.code]);
+   a.addEventListener("click",e=>{
+     if(openedReminders.has(taskKey)&&!confirm("Đã mở Phím tắt cho việc này trong phiên hiện tại. Kiểm tra lời nhắc cũ để tránh trùng. Em vẫn muốn mở lại?")){e.preventDefault();return;}
+     openedReminders.add(taskKey);
+     msg("Đã yêu cầu mở Phím tắt. Kiểm tra trên iPhone xem lời nhắc đã được tạo đúng giờ chưa.");
+   });
+   return a;
+ }
+ function render(data){
+   E("sales-summary").textContent="Đã thu "+vnd(data.summary.paid)+" | Còn phải thu "+vnd(data.summary.remaining)+" | Quá hạn "+data.summary.overdue+" | Chưa giao "+data.summary.awaitDelivery;
+   E("sales-tasks").replaceChildren();
+   for(const t of data.tasks){
+     const d=node("div",(t.overdue?"QUÁ HẠN · ":"")+(t.kind==="payment"?"Hạn góp ":t.kind==="delivery"?"Hẹn giao acc ":"Check acc ")+t.code+" · "+t.at.replace("T"," "));
+     d.style.marginBottom="8px";d.append(" ",reminder(t));E("sales-tasks").append(d);
+   }
+   if(!data.tasks.length)E("sales-tasks").textContent="Không có việc đã đặt lịch.";
+   E("sales-list").replaceChildren();
+   for(const o of data.orders){
+     const d=node("article","");d.className="card";d.style.margin="12px 0";d.style.padding="12px";
+     d.append(node("h4",o.code+" · "+o.customer),node("p","Bán "+o.soldOn+" | Giá "+vnd(o.total)+" | Đã thu "+vnd(o.paid)+" | Còn "+vnd(o.remaining)),node("p","Hẹn giao: "+(o.pickup||"Chưa đặt")+" | Giao: "+(o.deliveryOn||"Chưa giao")+" | Hạn góp: "+(o.due||"Chưa đặt")+" | Check: "+(o.check||"Chưa đặt")+" | Check gần nhất: "+(o.lastCheck||"Chưa check")));
+     if(o.note)d.append(node("p","Ghi chú: "+o.note));
+     const list=node("ul","");for(const p of o.payments)list.append(node("li",p.date+" · "+p.kind+" · "+vnd(p.amount)+(p.reference?" · "+p.reference:"")));d.append(list);
+     if(o.remaining>0){
+       const f=document.createElement("form");f.style.display="flex";f.style.flexWrap="wrap";f.style.gap="8px";
+       for(const [name,type,value,placeholder] of [["amount","number","","Số tiền góp"],["paidOn","date",localDate(),""],["reference","text","","Mã bill / mã thu tiền (bắt buộc)"]]){
+         const i=document.createElement("input");i.name=name;i.type=type;i.value=value;i.placeholder=placeholder;i.setAttribute("aria-label",placeholder||"Ngày góp");i.required=true;if(name==="amount"){i.min="1";i.max=String(o.remaining);i.step="1";}else if(name==="reference")i.maxLength=120;f.append(i);
+       }
+       const b=node("button","Ghi nhận góp");b.type="submit";b.className="btn";f.append(b);f.addEventListener("submit",e=>{e.preventDefault();const x=Object.fromEntries(new FormData(f));submit(f,{action:"salesPayment",orderId:o.id,amount:Number(x.amount),paidOn:x.paidOn,reference:x.reference});});d.append(f);
+     }
+     const schedule=document.createElement("form");schedule.style.display="flex";schedule.style.flexWrap="wrap";schedule.style.gap="8px";
+     for(const [name,type,value,label] of [["pickup","datetime-local",o.pickup,"Hẹn giao acc"],["deliveryOn","date",o.deliveryOn,"Ngày đã giao"],["due","datetime-local",o.due,"Hạn góp"],["check","datetime-local",o.check,"Lịch check"]]){
+       const l=node("label",label+" ");const i=document.createElement("input");i.type=type;i.name=name;i.value=value||"";l.append(i);schedule.append(l);
+     }
+     const save=node("button","Cập nhật lịch");save.type="submit";save.className="btn btn-outline";schedule.append(save);
+     schedule.addEventListener("submit",e=>{e.preventDefault();const x=Object.fromEntries(new FormData(schedule));submit(schedule,{action:"salesSchedule",orderId:o.id,...x});});d.append(schedule);
+     d.append(btn("Đã check acc",()=>{if(confirm("Đánh dấu đã check và bỏ lịch check hiện tại?"))submit(d,{action:"salesCheck",orderId:o.id,nextCheck:""});}));
+     E("sales-list").append(d);
+   }
+   if(!data.orders.length)E("sales-list").textContent="Chưa có hồ sơ.";
+ }
+ async function load(){
+   if(busy)return;busy=true;msg("Đang tải sổ riêng...");
+   try{render(await callApi({action:"salesList"}));pending.delete(E("sales-create-form"));msg("");}catch(e){msg(e.message);E("sales-list").replaceChildren();E("sales-tasks").replaceChildren();E("sales-summary").textContent="";}
+   finally{busy=false;}
+ }
+ async function submit(form,payload){
+   if(busy)return;busy=true;const fingerprint=JSON.stringify(payload);let prior=pending.get(form);
+   if(prior&&prior.fingerprint!==fingerprint){msg("Nội dung đã thay đổi sau lần lưu chưa xác nhận. Làm mới để kiểm tra trước khi thử lại.");busy=false;return;}
+   if(!prior){prior={fingerprint,id:id()};pending.set(form,prior);}
+   msg("Đang lưu...");
+   try{const data=await callApi({...payload,requestId:prior.id});pending.delete(form);if(form===E("sales-create-form")){form.reset();form.elements.soldOn.value=localDate();}render(data);msg("Đã lưu.");}
+   catch(e){msg(e.message+" — nếu chưa rõ đã lưu hay chưa, thử lại cùng nội dung.");}finally{busy=false;}
+ }
+ E("sales-create-form").elements.soldOn.value=localDate();
+ E("sales-create-form").addEventListener("submit",e=>{e.preventDefault();const f=e.currentTarget,x=Object.fromEntries(new FormData(f));submit(f,{action:"salesCreate",...x,total:Number(x.total),deposit:Number(x.deposit)});});
+ E("sales-reload").addEventListener("click",load);
+ E("sales-init").addEventListener("click",async()=>{if(busy||!confirm("Khởi tạo sổ công nợ trong bảng tính riêng đã cấu hình?"))return;busy=true;try{render(await callApi({action:"salesInit"}));msg("Sổ đã sẵn sàng.");}catch(e){msg(e.message);}finally{busy=false;}});
+ window.loadPrivateSales=load;
+})();
+
+</script>
 </body>
 </html>
